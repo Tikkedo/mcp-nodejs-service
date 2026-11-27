@@ -1,0 +1,151 @@
+// Esquemas zod de entrada de las herramientas. Reflejan la especificación OpenAPI de la API v1;
+// las aserciones de tipo al final del archivo fallan en `tsc` si se apartan de los tipos del SDK.
+import type { DespatchCreateParams, DocumentCreateParams, DocumentListParams } from '@tikkedo/node';
+import { z } from 'zod';
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'formato AAAA-MM-DD');
+const amount = z.union([z.number().min(0), z.string().regex(/^\d{1,12}(\.\d{1,10})?$/)]);
+const positive = (decimals: number) =>
+  z.union([z.number().gt(0), z.string().regex(new RegExp(`^\\d{1,12}(\\.\\d{1,${decimals}})?$`))]);
+const ruc = z.string().regex(/^\d{11}$/, '11 dígitos');
+const identityType = z.enum(['0', '1', '4', '6', '7']).describe('Catálogo 06: 0 sin documento, 1 DNI, 4 carné de extranjería, 6 RUC, 7 pasaporte.');
+const uuid = z.string().uuid();
+
+/** Bandera obligatoria en las herramientas que crean o anulan documentos fiscales. */
+export const confirmar = z
+  .boolean()
+  .describe('Debe ser true. Confirma que el usuario revisó los datos y pidió explícitamente esta operación.');
+
+/** Llave de idempotencia obligatoria: si el agente repite la llamada, la API devuelve el mismo documento en vez de emitir otro. */
+export const idempotencyKey = z
+  .string()
+  .regex(/^[\x21-\x7e]{1,255}$/, 'entre 1 y 255 caracteres ASCII visibles, sin espacios')
+  .describe('Identificador estable de la venta en el sistema del usuario (p. ej. pedido-1042). Repetirla con el mismo cuerpo devuelve el documento original sin emitir otro.');
+
+export const documentBody = {
+  documentType: z.enum(['01', '03', '07', '08']).describe('Catálogo 01: 01 factura, 03 boleta, 07 nota de crédito, 08 nota de débito.'),
+  series: z.string().regex(/^[FBfb][A-Za-z0-9]{3}$/).describe('F para facturas y sus notas, B para boletas y sus notas (p. ej. F001, B001, FC01).'),
+  issuerRuc: ruc.optional().describe('RUC emisor. Obligatorio si la cuenta tiene varias empresas.'),
+  issueDate: isoDate.optional().describe('Fecha de emisión; por defecto, hoy.'),
+  currency: z.enum(['PEN', 'USD', 'EUR']).optional().describe('Por defecto PEN.'),
+  customer: z.object({
+    documentType: identityType.describe('Catálogo 06. En facturas y sus notas debe ser 6 (RUC).'),
+    documentNumber: z.string().min(1).max(15),
+    name: z.string().min(1).max(500),
+    address: z.string().max(500).optional(),
+  }),
+  items: z
+    .array(
+      z.object({
+        description: z.string().min(1).max(500),
+        quantity: amount,
+        unitPrice: amount.optional().describe('Precio unitario con IGV. Envía unitPrice o unitValue, no ambos.'),
+        unitValue: amount.optional().describe('Valor unitario sin IGV.'),
+        taxCode: z.enum(['10', '20', '30']).optional().describe('Catálogo 07: 10 gravado (por defecto), 20 exonerado, 30 inafecto.'),
+        unitCode: z.string().regex(/^[A-Z0-9]{1,3}$/).optional().describe('Catálogo 03; por defecto NIU.'),
+      }),
+    )
+    .min(1)
+    .max(500),
+  payment: z
+    .object({
+      type: z.enum(['cash', 'credit']),
+      installments: z.array(z.object({ amount, dueDate: isoDate })).max(60).optional(),
+    })
+    .optional()
+    .describe('Solo facturas. Con credit, al menos una cuota.'),
+  igvRegime: z.enum(['general']).optional().describe('general fuerza la tasa de 18 % aunque la empresa tenga el régimen de restaurantes y hoteles.'),
+  reference: z
+    .object({
+      documentType: z.enum(['01', '03']),
+      number: z.string().regex(/^[FB][A-Z0-9]{3}-\d{1,8}$/).describe('Comprobante modificado, p. ej. F001-128.'),
+      issueDate: isoDate.optional(),
+    })
+    .optional()
+    .describe('Obligatorio en notas (07 y 08).'),
+  reasonCode: z.string().regex(/^\d{2}$/).optional().describe('Obligatorio en notas. Catálogo 09 (crédito) o 10 (débito).'),
+};
+
+const despatchParty = z.object({ documentType: identityType, documentNumber: z.string().min(1).max(15), name: z.string().min(1).max(500) });
+const despatchAddress = z.object({
+  ubigeo: z.string().regex(/^\d{6}$/).describe('Ubigeo del INEI.'),
+  address: z.string().min(3).max(500),
+  establishmentCode: z.string().regex(/^\d{4}$/).optional(),
+});
+const carrierRuc = z.string().regex(/^(10|15|16|17|20)\d{9}$/);
+
+export const despatchBody = {
+  despatchType: z.enum(['09', '31']).describe('09 guía remitente, 31 guía transportista.'),
+  series: z.string().regex(/^[TVtv][A-Za-z0-9]{3}$/).describe('T para 09, V para 31 (p. ej. T001).'),
+  issuerRuc: ruc.optional(),
+  issueDate: isoDate.optional(),
+  note: z.string().max(250).optional(),
+  recipient: despatchParty,
+  shipper: despatchParty.optional().describe('Obligatorio en 31; no se permite en 09.'),
+  relatedDocuments: z
+    .array(z.object({ documentType: z.string().regex(/^\d{2}$/), number: z.string().min(1).max(30), issuerRuc: carrierRuc.optional() }))
+    .max(50)
+    .optional(),
+  transfer: z.object({
+    reasonCode: z.enum(['01', '02', '03', '04', '05', '06', '07', '13', '14', '17', '18']).optional().describe('Catálogo 20. Obligatorio en 09.'),
+    reasonDescription: z.string().max(100).optional(),
+    mode: z.enum(['01', '02']).optional().describe('Catálogo 18: 01 transporte público, 02 privado. Obligatorio en 09.'),
+    startDate: isoDate,
+    grossWeight: positive(3),
+    weightUnit: z.enum(['KGM', 'TNE']).optional(),
+    packages: z.number().int().min(1).max(99999).optional(),
+    origin: despatchAddress,
+    destination: despatchAddress.optional(),
+  }),
+  carrier: z
+    .object({ ruc: carrierRuc, name: z.string().min(3).max(250), mtcRegistration: z.string().regex(/^[A-Za-z0-9]{1,20}$/).optional() })
+    .optional()
+    .describe('Obligatorio en 09 con mode 01.'),
+  vehicles: z.array(z.object({ plate: z.string() })).min(1).max(2).optional().describe('Obligatorio en 09 con mode 02 y en 31.'),
+  drivers: z
+    .array(
+      z.object({
+        documentType: z.enum(['1', '4', '7']),
+        documentNumber: z.string().min(1).max(15),
+        firstName: z.string().max(250),
+        lastName: z.string().max(250),
+        license: z.string(),
+      }),
+    )
+    .min(1)
+    .max(2)
+    .optional(),
+  items: z
+    .array(
+      z.object({
+        description: z.string().min(1).max(500),
+        quantity: positive(10),
+        unitCode: z.string().regex(/^[A-Z0-9]{1,3}$/).optional(),
+        code: z.string().max(30).optional(),
+      }),
+    )
+    .min(1)
+    .max(500),
+};
+
+export const listDocumentsInput = {
+  limit: z.number().int().min(1).max(50).optional().describe('Entre 1 y 50; por defecto 10.'),
+  startingAfter: uuid.optional().describe('nextCursor de la respuesta anterior, para la página siguiente.'),
+  status: z
+    .enum(['pending', 'accepted', 'accepted_with_observations', 'rejected', 'invalid', 'credentials_error', 'sunat_error', 'needs_review', 'awaiting_summary', 'voided'])
+    .optional(),
+  documentType: z.string().regex(/^(01|03|07|08)(,(01|03|07|08))*$/).optional().describe('Uno o varios tipos separados por coma, p. ej. 07,08.'),
+  number: z.string().max(20).optional().describe('Número exacto, p. ej. F001-123.'),
+  issuerRuc: ruc.optional(),
+  issueDateFrom: isoDate.optional(),
+  issueDateTo: isoDate.optional(),
+};
+
+// Comprobación en tiempo de compilación: lo que aceptan los esquemas debe ser un cuerpo válido para el SDK.
+type Shape<T extends z.ZodRawShape> = z.infer<z.ZodObject<T>>;
+const _doc: (x: Shape<typeof documentBody>) => DocumentCreateParams = (x) => x;
+const _despatch: (x: Shape<typeof despatchBody>) => DespatchCreateParams = (x) => x;
+const _list: (x: Shape<typeof listDocumentsInput>) => DocumentListParams = (x) => x;
+void _doc;
+void _despatch;
+void _list;

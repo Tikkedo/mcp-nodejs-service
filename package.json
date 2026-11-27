@@ -1,0 +1,66 @@
+{
+  "name": "@tikkedo/mcp",
+  "version": "0.1.0",
+  "description": "Servidor MCP de Tikkedo: emite y consulta comprobantes electrónicos SUNAT (Perú) desde Claude, Cursor y otros clientes MCP.",
+  "license": "MIT",
+  "author": "Tikkedo",
+  "homepage": "https://docs.tikkedo.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tikkedo/mcp-nodejs-service.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tikkedo/mcp-nodejs-service/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model context protocol",
+    "tikkedo",
+    "sunat",
+    "facturacion electronica",
+    "peru",
+    "cpe",
+    "ubl"
+  ],
+  "type": "module",
+  "bin": {
+    "tikkedo-mcp": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "sync-catalogs": "node scripts/sync-catalogs.mjs ../../app/app-nodejs-web-docs/src/content/docs/catalogos",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "node dist/cli.js",
+    "prepublishOnly": "pnpm typecheck && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@tikkedo/node": "file:../sdk-nodejs-library",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "tsup": "8.5.1",
+    "tsx": "4.23.13",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

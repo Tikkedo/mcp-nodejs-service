@@ -1,0 +1,184 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { DOC_ID, connect, document, json, text } from './helpers.js';
+
+const GUIA_ID = 'c2f5d1e3-6d8b-4a2f-8b54-3a7e9f2d8b01';
+const factura = {
+  documentType: '01',
+  series: 'F001',
+  customer: { documentType: '6', documentNumber: '20123456789', name: 'Comercial Andina SAC' },
+  items: [{ description: 'Servicio de soporte', quantity: 1, unitPrice: 118, taxCode: '10' }],
+};
+const guia = {
+  despatchType: '09',
+  series: 'T001',
+  recipient: { documentType: '6', documentNumber: '20123456789', name: 'Comercial Andina SAC' },
+  transfer: { reasonCode: '01', mode: '01', startDate: '2026-11-28', grossWeight: 120.5, origin: { ubigeo: '150101', address: 'Av. Argentina 1450, Lima' }, destination: { ubigeo: '040101', address: 'Calle Mercaderes 210, Arequipa' } },
+  carrier: { ruc: '20456789012', name: 'Transportes del Sur SAC' },
+  items: [{ description: 'Caja de café', quantity: 6, unitCode: 'BX' }],
+};
+const despatch = {
+  id: GUIA_ID, object: 'despatch', despatchType: '09', number: 'T001-42', status: 'validated', environment: 'sandbox',
+  issuer: { ruc: '20123456789' }, issueDate: '2026-11-27', recipient: { documentNumber: '20123456789', name: 'Comercial Andina SAC' },
+  transfer: { reasonCode: '01', mode: '01', startDate: '2026-11-28' },
+  sunat: { code: null, message: null, ticket: null, validationErrors: [], ruleFindings: [] }, hash: null,
+  links: { xml: `/v1/despatches/${GUIA_ID}/xml`, cdr: `/v1/despatches/${GUIA_ID}/cdr`, pdf: `/v1/despatches/${GUIA_ID}/pdf` },
+  createdAt: '2026-11-27T10:00:00Z', updatedAt: '2026-11-27T10:00:00Z',
+};
+
+let session: Awaited<ReturnType<typeof connect>>;
+afterEach(() => session?.close());
+
+describe('herramientas', () => {
+  it('expone las 8 herramientas con descripciones en español y avisos de seguridad', async () => {
+    session = await connect({});
+    const { tools } = await session.client.listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      ['anular_comprobante', 'consultar_comprobante', 'consultar_guia', 'emitir_comprobante', 'emitir_guia_remision', 'estado_sunat', 'listar_comprobantes', 'listar_series'].sort(),
+    );
+    for (const name of ['emitir_comprobante', 'emitir_guia_remision', 'anular_comprobante']) {
+      const tool = tools.find((t) => t.name === name)!;
+      expect(tool.description).toMatch(/confirmar: true/);
+      expect(tool.description).toMatch(/tk_live_/);
+      expect(tool.inputSchema.required).toContain('confirmar');
+    }
+    expect(tools.find((t) => t.name === 'emitir_comprobante')!.inputSchema.required).toContain('idempotencyKey');
+    expect(tools.find((t) => t.name === 'listar_comprobantes')!.annotations?.readOnlyHint).toBe(true);
+  });
+
+  it('emitir_comprobante sin confirmar: true no llama a la API', async () => {
+    session = await connect({ 'POST /v1/documents': () => json(201, document()) });
+    const r = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, idempotencyKey: 'pedido-1', confirmar: false } });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toMatch(/confirmar: true/);
+    expect(session.calls).toHaveLength(0);
+  });
+
+  it('emitir_comprobante envía el cuerpo sin los campos del MCP y la Idempotency-Key', async () => {
+    session = await connect({ 'POST /v1/documents': () => json(201, document()) });
+    const r = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, idempotencyKey: 'pedido-1042', confirmar: true } });
+    expect(r.isError).toBeFalsy();
+    expect(text(r)).toMatch(/^Factura F001-1: accepted\./);
+    expect(text(r)).toContain(`https://api.tikkedo.com/v1/documents/${DOC_ID}/pdf`);
+    const [call] = session.calls;
+    expect(call!.headers['Idempotency-Key']).toBe('pedido-1042');
+    expect(call!.body).toEqual(factura);
+  });
+
+  it('valida el esquema antes de llamar a la API', async () => {
+    session = await connect({});
+    const bad = [
+      { name: 'emitir_comprobante', arguments: { ...factura, series: 'X001', idempotencyKey: 'k', confirmar: true } },
+      { name: 'emitir_comprobante', arguments: { ...factura, confirmar: true } },
+      { name: 'emitir_comprobante', arguments: { ...factura, idempotencyKey: 'con espacio', confirmar: true } },
+      { name: 'listar_comprobantes', arguments: { limit: 51 } },
+      { name: 'consultar_comprobante', arguments: { id: 'F001-1' } },
+      { name: 'anular_comprobante', arguments: { id: DOC_ID, reason: 'no', confirmar: true } },
+      { name: 'listar_series', arguments: { issuerRuc: '123' } },
+    ];
+    for (const call of bad) {
+      const r = await session.client.callTool(call);
+      expect(r.isError, JSON.stringify(call.arguments)).toBe(true);
+    }
+    expect(session.calls).toHaveLength(0);
+  });
+
+  it('los errores de la API llegan con código y campos', async () => {
+    session = await connect({
+      'POST /v1/documents': () =>
+        json(422, { error: 'VALIDATION_ERROR', message: 'La solicitud tiene datos inválidos', details: [{ field: 'customer.documentNumber', message: 'RUC inválido' }], requestId: 'req_abc' }),
+    });
+    const r = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, idempotencyKey: 'k', confirmar: true } });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain('Error 422 VALIDATION_ERROR: La solicitud tiene datos inválidos');
+    expect(text(r)).toContain('- customer.documentNumber: RUC inválido');
+    expect(text(r)).toContain('requestId: req_abc');
+  });
+
+  it('consultar_comprobante resume el comprobante', async () => {
+    session = await connect({ [`GET /v1/documents/${DOC_ID}`]: () => json(200, document({ status: 'pending' })) });
+    const r = await session.client.callTool({ name: 'consultar_comprobante', arguments: { id: DOC_ID } });
+    expect(text(r)).toMatch(/pending\. SUNAT aún no responde/);
+    const data = JSON.parse(text(r).split('\n\n')[1]!);
+    expect(data).toMatchObject({ numero: 'F001-1', estado: 'pending', totales: { total: 118 }, baja: null });
+    expect(data.hash).toBeUndefined();
+  });
+
+  it('listar_comprobantes usa limit 10 por defecto y pasa los filtros', async () => {
+    session = await connect({ 'GET /v1/documents': () => json(200, { object: 'list', data: [document()], hasMore: true, nextCursor: DOC_ID }) });
+    const r = await session.client.callTool({ name: 'listar_comprobantes', arguments: { status: 'accepted', documentType: '01,03' } });
+    const q = session.calls[0]!.url.searchParams;
+    expect(q.get('limit')).toBe('10');
+    expect(q.get('status')).toBe('accepted');
+    expect(q.get('documentType')).toBe('01,03');
+    expect(text(r)).toContain(`startingAfter=${DOC_ID}`);
+  });
+
+  it('anular_comprobante exige confirmar y envía reason', async () => {
+    const voided = document({ void: { status: 'requested', reason: 'Error en el RUC', requestedBy: 'API · MCP', requestedAt: '2026-11-27T11:00:00Z', sunatMessage: null } });
+    session = await connect({ [`POST /v1/documents/${DOC_ID}/void`]: () => json(202, voided) });
+    const denied = await session.client.callTool({ name: 'anular_comprobante', arguments: { id: DOC_ID, reason: 'Error en el RUC', confirmar: false } });
+    expect(denied.isError).toBe(true);
+    expect(session.calls).toHaveLength(0);
+    const r = await session.client.callTool({ name: 'anular_comprobante', arguments: { id: DOC_ID, reason: '  Error en el RUC  ', confirmar: true } });
+    expect(text(r)).toMatch(/Baja pedida para F001-1 \(requested\)/);
+    expect(session.calls[0]!.body).toEqual({ reason: 'Error en el RUC' });
+  });
+
+  it('emitir_guia_remision y consultar_guia', async () => {
+    session = await connect({
+      'POST /v1/despatches': () => json(201, despatch),
+      [`GET /v1/despatches/${GUIA_ID}`]: () => json(200, despatch),
+    });
+    const denied = await session.client.callTool({ name: 'emitir_guia_remision', arguments: { ...guia, idempotencyKey: 'g-1', confirmar: false } });
+    expect(denied.isError).toBe(true);
+    const r = await session.client.callTool({ name: 'emitir_guia_remision', arguments: { ...guia, idempotencyKey: 'g-1', confirmar: true } });
+    expect(text(r)).toMatch(/^Guía remitente T001-42: validated\./);
+    expect(session.calls[0]!.body).toEqual(guia);
+    expect(session.calls[0]!.headers['Idempotency-Key']).toBe('g-1');
+    const got = await session.client.callTool({ name: 'consultar_guia', arguments: { id: GUIA_ID } });
+    expect(text(got)).toContain('T001-42');
+  });
+
+  it('listar_series calcula el siguiente número', async () => {
+    session = await connect({ 'GET /v1/series': () => json(200, { data: [{ series: 'F001', lastNumber: 41 }] }) });
+    const r = await session.client.callTool({ name: 'listar_series', arguments: { issuerRuc: '20123456789' } });
+    expect(JSON.parse(text(r).split('\n\n')[1]!)).toEqual({ series: [{ serie: 'F001', ultimoNumero: 41, siguiente: 42 }] });
+  });
+
+  it('estado_sunat resume servicios e incidentes abiertos', async () => {
+    session = await connect({
+      'GET /status/v1/summary': () =>
+        json(200, {
+          services: [
+            { id: 'sunat-bill', name: 'Emisión', state: 'ok', uptime90d: 99.9, p95Ms24h: 800, lastCheckAt: null, days: [] },
+            { id: 'sunat-beta', name: 'Beta', state: 'down', uptime90d: 97, p95Ms24h: null, lastCheckAt: null, days: [] },
+          ],
+          lastCheckAt: '2026-11-27T10:00:00Z',
+          incidents: [
+            { serviceName: 'Beta', kind: 'down', startedAt: '2026-11-27T09:00:00Z', resolvedAt: null },
+            { serviceName: 'Emisión', kind: 'slow', startedAt: '2026-11-20T09:00:00Z', resolvedAt: '2026-11-20T09:30:00Z' },
+          ],
+        }),
+    });
+    const r = await session.client.callTool({ name: 'estado_sunat', arguments: {} });
+    expect(text(r)).toMatch(/^Servicios con problemas: Beta: down\. Incidentes abiertos: 1\./);
+  });
+});
+
+describe('recursos', () => {
+  it('publica los catálogos SUNAT', async () => {
+    session = await connect({});
+    const { resources } = await session.client.listResources();
+    expect(resources.map((r) => r.uri)).toContain('tikkedo://catalogos/afectacion-igv');
+    const read = await session.client.readResource({ uri: 'tikkedo://catalogos/afectacion-igv' });
+    const content = read.contents[0] as { text: string; mimeType: string };
+    expect(content.mimeType).toBe('text/markdown');
+    expect(content.text).toMatch(/^# Afectación del IGV/);
+    expect(content.text).not.toMatch(/\]\(\//);
+  });
+
+  it('las instrucciones del servidor indican el ambiente', async () => {
+    session = await connect({}, 'tk_live_abc');
+    expect(session.client.getInstructions()).toMatch(/PRODUCCIÓN/);
+  });
+});
