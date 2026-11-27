@@ -1,9 +1,13 @@
+import { webcrypto } from 'node:crypto';
 import { createServer as createNodeServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { Tikkedo } from '@tikkedo/node';
 import { environmentOf, isApiKey } from './config.js';
 import { createServer } from './server.js';
 import { VERSION } from './version.js';
+
+// El transporte HTTP del SDK usa `crypto` global, que Node 18 no expone (engines: >=18).
+globalThis.crypto ??= webcrypto as Crypto;
 
 export interface HttpOptions {
   baseUrl: string;
