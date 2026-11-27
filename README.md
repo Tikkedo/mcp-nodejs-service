@@ -2,7 +2,7 @@
 
 Servidor [MCP](https://modelcontextprotocol.io) de [Tikkedo](https://docs.tikkedo.com) para emitir y consultar comprobantes electrónicos SUNAT (Perú) desde Claude Desktop, Claude Code, Cursor y cualquier cliente MCP.
 
-Está construido sobre el SDK oficial [`@tikkedo/node`](https://github.com/Tikkedo/sdk-nodejs-library) y usa el transporte stdio.
+Está construido sobre el SDK oficial [`@tikkedo/node`](https://github.com/Tikkedo/sdk-nodejs-library) y funciona por stdio (local, por defecto) o como servidor remoto por HTTP (Streamable HTTP).
 
 > Mientras `@tikkedo/node` no esté publicado en npm, este paquete lo referencia con `file:../sdk-nodejs-library`. Al publicarse, la dependencia pasa a una versión semver (`^0.1.0`).
 
@@ -60,6 +60,85 @@ En `~/.cursor/mcp.json` (global) o `.cursor/mcp.json` (proyecto):
 
 No subas estos archivos a un repositorio con la llave dentro.
 
+## Servidor remoto (HTTP)
+
+Además del modo stdio, el servidor puede atender por HTTP con el transporte Streamable HTTP de MCP:
+
+```bash
+tikkedo-mcp --http --port 8094            # escucha en 127.0.0.1:8094
+tikkedo-mcp --http --host 0.0.0.0 --port 8094
+```
+
+- Endpoint MCP: `POST /mcp`. Health check: `GET /health`.
+- **Autenticación por petición.** Cada petición debe traer la cabecera `Authorization: Bearer tk_test_…` (o `tk_live_…`); esa llave es la que se usa para llamar a la API de Tikkedo al atender la petición. Sin cabecera, o con un formato inválido, el servidor responde `401`. En este modo `TIKKEDO_API_KEY` no se usa.
+- **Aislamiento.** El servidor no guarda estado: arma un servidor MCP por petición con la llave de esa petición, de modo que la llave de un cliente nunca se usa para otro. Las llaves no se escriben en disco ni en los registros.
+- **Seguridad.** El cuerpo de la petición se limita a 1 MiB y las peticiones tienen tiempo máximo. Se valida la cabecera `Origin`: si está presente debe figurar en `TIKKEDO_MCP_ALLOWED_ORIGINS` (lista separada por comas); al escuchar en `127.0.0.1` o `localhost` se aceptan además los orígenes locales y se exige una cabecera `Host` local, como protección contra DNS rebinding.
+- Las herramientas que emiten o anulan siguen exigiendo `confirmar: true`.
+
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `TIKKEDO_BASE_URL` | No | Por defecto `https://api.tikkedo.com`. |
+| `TIKKEDO_MCP_ALLOWED_ORIGINS` | No | Orígenes de navegador permitidos, por ejemplo `https://app.ejemplo.com`. Los clientes nativos no envían `Origin`. |
+| `PORT` | No | Puerto si no se pasa `--port` (por defecto `8094`). |
+
+> El despliegue público en `mcp.tikkedo.com` está pendiente. Mientras tanto, usa el modo local o levanta tu propia instancia.
+
+### Modo local por HTTP
+
+```bash
+pnpm build
+node dist/cli.js --http --port 8094
+```
+
+### Claude Code
+
+```bash
+claude mcp add --transport http tikkedo http://localhost:8094/mcp --header "Authorization: Bearer tk_test_xxxxxxxx"
+```
+
+O en `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "tikkedo": {
+      "type": "http",
+      "url": "http://localhost:8094/mcp",
+      "headers": { "Authorization": "Bearer tk_test_xxxxxxxx" }
+    }
+  }
+}
+```
+
+Cuando el despliegue remoto esté disponible, la `url` será `https://mcp.tikkedo.com/mcp`.
+
+### Claude Desktop
+
+Claude Desktop agrega servidores remotos desde **Configuración → Conectores**. Para usar uno con cabecera `Authorization` desde `claude_desktop_config.json`, puede usarse el puente [`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+
+```json
+{
+  "mcpServers": {
+    "tikkedo": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:8094/mcp", "--header", "Authorization:${TIKKEDO_AUTH}"],
+      "env": { "TIKKEDO_AUTH": "Bearer tk_test_xxxxxxxx" }
+    }
+  }
+}
+```
+
+### Docker
+
+Mientras `@tikkedo/node` no esté publicado, el contexto de build es la carpeta que contiene este repositorio y `sdk-nodejs-library` lado a lado:
+
+```bash
+docker build -f mcp-nodejs-service/Dockerfile -t tikkedo-mcp .
+docker run --rm -p 8094:8094 tikkedo-mcp
+```
+
+La imagen escucha en `0.0.0.0:8094`. Al exponerla en internet, sírvela detrás de HTTPS: la llave viaja en cada petición.
+
 ## Herramientas
 
 | Herramienta | Qué hace | Confirmación |
@@ -99,6 +178,8 @@ TIKKEDO_API_KEY=tk_test_… node dist/cli.js
 ```
 
 Para inspeccionarlo: `npx @modelcontextprotocol/inspector node dist/cli.js`.
+
+En modo HTTP: `node dist/cli.js --http` y conecta el inspector a `http://localhost:8094/mcp` con la cabecera `Authorization`.
 
 ## Licencia
 

@@ -18,14 +18,29 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         'Ver https://docs.tikkedo.com/autenticacion/',
     );
   }
-  if (!/^tk_(test|live)_/.test(apiKey)) {
+  if (!isApiKey(apiKey)) {
     throw new ConfigError('TIKKEDO_API_KEY no tiene el formato esperado (debe empezar con tk_test_ o tk_live_).');
   }
+  return { apiKey, baseUrl: loadBaseUrl(env), environment: environmentOf(apiKey) };
+}
+
+/** `true` si la llave tiene el formato `tk_test_…` o `tk_live_…`. */
+export function isApiKey(apiKey: string): boolean {
+  return /^tk_(test|live)_\S+$/.test(apiKey);
+}
+
+/** `production` para `tk_live_` (documentos fiscales reales); cualquier otra llave válida es sandbox. */
+export function environmentOf(apiKey: string): Config['environment'] {
+  return apiKey.startsWith('tk_live_') ? 'production' : 'sandbox';
+}
+
+/** Lee `TIKKEDO_BASE_URL` (opcional, por defecto la API pública). */
+export function loadBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const baseUrl = env.TIKKEDO_BASE_URL?.trim() || 'https://api.tikkedo.com';
   try {
     new URL(baseUrl);
   } catch {
     throw new ConfigError(`TIKKEDO_BASE_URL no es una URL válida: ${baseUrl}`);
   }
-  return { apiKey, baseUrl, environment: apiKey.startsWith('tk_live_') ? 'production' : 'sandbox' };
+  return baseUrl;
 }

@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de este paquete se documentan aquí. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado, [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Añadido
+
+- Modo remoto `tikkedo-mcp --http` con el transporte Streamable HTTP de MCP en `POST /mcp` y health check en `GET /health`. La llave llega en `Authorization: Bearer` en cada petición (sin ella, `401`) y no se guarda ni se registra; cada petición usa solo su propia llave.
+- Validación de `Origin` (`TIKKEDO_MCP_ALLOWED_ORIGINS`) y de `Host` en loopback, límite de 1 MiB al cuerpo y tiempos máximos por petición.
+- `Dockerfile` para el modo HTTP.
+
 ## [0.1.0] - 2026-11-27
 
 ### Añadido

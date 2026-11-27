@@ -1,0 +1,7 @@
+# Rutas relativas al contexto de build (la carpeta padre de este repo).
+**/node_modules
+**/dist
+**/coverage
+**/.git
+**/.env
+**/*.log

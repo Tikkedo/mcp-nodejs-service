@@ -8,12 +8,14 @@ Guía para personas y agentes que trabajan en `@tikkedo/mcp`.
 - Los nombres de las herramientas están en español (`emitir_comprobante`…): son parte de la interfaz pública y no se renombran sin una versión mayor.
 - stdout es el canal del protocolo: nunca usar `console.log`. Mensajes para personas por `console.error`.
 - Nunca registrar ni devolver la llave de API.
+- En modo HTTP la llave sale de la cabecera de cada petición y vive solo en el servidor MCP de esa petición: no se comparte entre peticiones ni se guarda.
 
 ## Estructura
 
 ```
-src/cli.ts                  Entrada del bin: lee la configuración y conecta stdio
-src/config.ts               TIKKEDO_API_KEY / TIKKEDO_BASE_URL
+src/cli.ts                  Entrada del bin: stdio por defecto, --http para el modo remoto
+src/http.ts                 Servidor HTTP (Streamable HTTP) sin estado: llave por petición, /health
+src/config.ts               TIKKEDO_API_KEY / TIKKEDO_BASE_URL y formato de la llave
 src/server.ts               McpServer: instrucciones, herramientas y recursos
 src/tools.ts                Handlers (createHandlers) y registro de herramientas
 src/schemas.ts              Esquemas zod que reflejan la OpenAPI; tsc verifica que encajen con los tipos del SDK
