@@ -33,6 +33,7 @@ export const documentBody = {
     documentNumber: z.string().min(1).max(15),
     name: z.string().min(1).max(500),
     address: z.string().max(500).optional(),
+    email: z.string().email().max(254).optional().describe('Correo del cliente. Cuando SUNAT acepta el comprobante, Tikkedo le envía el PDF y el XML firmado. Sin él no se envía ningún correo.'),
   }),
   items: z
     .array(

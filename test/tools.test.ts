@@ -64,11 +64,20 @@ describe('herramientas', () => {
     expect(call!.body).toEqual(factura);
   });
 
+  it('emitir_comprobante pasa customer.email a la API', async () => {
+    session = await connect({ 'POST /v1/documents': () => json(201, document()) });
+    const customer = { ...factura.customer, email: 'compras@andina.pe' };
+    const r = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, customer, idempotencyKey: 'pedido-1043', confirmar: true } });
+    expect(r.isError).toBeFalsy();
+    expect(session.calls[0]!.body).toEqual({ ...factura, customer });
+  });
+
   it('valida el esquema antes de llamar a la API', async () => {
     session = await connect({});
     const bad = [
       { name: 'emitir_comprobante', arguments: { ...factura, series: 'X001', idempotencyKey: 'k', confirmar: true } },
       { name: 'emitir_comprobante', arguments: { ...factura, confirmar: true } },
+      { name: 'emitir_comprobante', arguments: { ...factura, customer: { ...factura.customer, email: 'no-es-correo' }, idempotencyKey: 'k', confirmar: true } },
       { name: 'emitir_comprobante', arguments: { ...factura, idempotencyKey: 'con espacio', confirmar: true } },
       { name: 'listar_comprobantes', arguments: { limit: 51 } },
       { name: 'consultar_comprobante', arguments: { id: 'F001-1' } },
