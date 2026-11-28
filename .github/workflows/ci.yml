@@ -19,17 +19,17 @@ jobs:
     steps:
       # Mientras @tikkedo/node no esté publicado, se depende de él con file:../sdk-nodejs-library:
       # se clonan ambos repos lado a lado y se compila el SDK primero. Al publicarse, quitar estos pasos.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: mcp-nodejs-service
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: Tikkedo/sdk-nodejs-library
           path: sdk-nodejs-library
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: mcp-nodejs-service/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
       - name: Build SDK
