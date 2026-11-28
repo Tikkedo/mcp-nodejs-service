@@ -151,6 +151,9 @@ La imagen escucha en `0.0.0.0:8094`. Al exponerla en internet, sírvela detrás 
 | `consultar_guia` | Estado actual de una guía por su `id`. | — |
 | `listar_series` | Series de un RUC con el último número y el siguiente. | — |
 | `estado_sunat` | Estado de los servicios de SUNAT y de la API, con incidentes abiertos. | — |
+| `consultar_ruc` | Razón social, estado, condición y domicilio de un RUC (padrón de SUNAT). | — |
+| `tipo_de_cambio` | Tipo de cambio del dólar de SUNAT (compra y venta) en una fecha; por defecto, hoy. | — |
+| `buscar_ubigeo` | Código de ubigeo del INEI por nombre de distrito, provincia o departamento, o por el inicio del código. | — |
 
 Las respuestas traen lo esencial (número, estado, totales, respuesta de SUNAT) y los enlaces al XML, CDR y PDF. Esos enlaces requieren la cabecera `Authorization` con tu llave.
 

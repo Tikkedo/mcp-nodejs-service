@@ -3,7 +3,7 @@
 import type { DespatchCreateParams, DocumentCreateParams, DocumentListParams } from '@tikkedo/node';
 import { z } from 'zod';
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'formato AAAA-MM-DD');
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'formato AAAA-MM-DD');
 const amount = z.union([z.number().min(0), z.string().regex(/^\d{1,12}(\.\d{1,10})?$/)]);
 const positive = (decimals: number) =>
   z.union([z.number().gt(0), z.string().regex(new RegExp(`^\\d{1,12}(\\.\\d{1,${decimals}})?$`))]);

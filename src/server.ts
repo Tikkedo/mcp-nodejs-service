@@ -20,7 +20,8 @@ export function createServer(config: Config, tikkedo: Tikkedo = new Tikkedo({ ap
       instructions:
         `Facturación electrónica SUNAT (Perú) con Tikkedo. Ambiente: ${environment} ` +
         'Antes de emitir o anular, muestra los datos al usuario y obtén su aprobación explícita; luego llama con confirmar: true. ' +
-        'Usa una idempotencyKey que identifique la venta, y la misma si repites la llamada. Documentación: https://docs.tikkedo.com',
+        'Usa una idempotencyKey que identifique la venta, y la misma si repites la llamada. ' +
+        'Para completar los datos de un cliente con RUC usa consultar_ruc; para un ubigeo, buscar_ubigeo. Documentación: https://docs.tikkedo.com',
     },
   );
   registerTools(server, { tikkedo, baseUrl: config.baseUrl });

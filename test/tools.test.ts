@@ -29,11 +29,11 @@ let session: Awaited<ReturnType<typeof connect>>;
 afterEach(() => session?.close());
 
 describe('herramientas', () => {
-  it('expone las 8 herramientas con descripciones en español y avisos de seguridad', async () => {
+  it('expone las 11 herramientas con descripciones en español y avisos de seguridad', async () => {
     session = await connect({});
     const { tools } = await session.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['anular_comprobante', 'consultar_comprobante', 'consultar_guia', 'emitir_comprobante', 'emitir_guia_remision', 'estado_sunat', 'listar_comprobantes', 'listar_series'].sort(),
+      ['anular_comprobante', 'buscar_ubigeo', 'consultar_comprobante', 'consultar_guia', 'consultar_ruc', 'emitir_comprobante', 'emitir_guia_remision', 'estado_sunat', 'listar_comprobantes', 'listar_series', 'tipo_de_cambio'].sort(),
     );
     for (const name of ['emitir_comprobante', 'emitir_guia_remision', 'anular_comprobante']) {
       const tool = tools.find((t) => t.name === name)!;
@@ -43,6 +43,35 @@ describe('herramientas', () => {
     }
     expect(tools.find((t) => t.name === 'emitir_comprobante')!.inputSchema.required).toContain('idempotencyKey');
     expect(tools.find((t) => t.name === 'listar_comprobantes')!.annotations?.readOnlyHint).toBe(true);
+    for (const name of ['consultar_ruc', 'tipo_de_cambio', 'buscar_ubigeo']) {
+      const tool = tools.find((t) => t.name === name)!;
+      expect(tool.annotations?.readOnlyHint).toBe(true);
+      expect(tool.inputSchema.properties).not.toHaveProperty('confirmar');
+    }
+  });
+
+  it('consultas: RUC, tipo de cambio y ubigeo, sin confirmar', async () => {
+    session = await connect({
+      'POST /v1/lookups/ruc': () => json(200, { object: 'ruc', ruc: '20100047218', name: 'BANCO DE CREDITO DEL PERU', taxpayerStatus: 'ACTIVO', domicileCondition: 'HABIDO', address: null, ubigeo: '150114', district: null, province: null, department: null, padronDate: '2026-11-26' }),
+      'GET /v1/exchange-rate': () => json(200, { object: 'exchange_rate', date: '2026-11-22', buy: '3.470', sell: '3.484', currency: 'USD', publishedDate: '2026-11-21', source: 'sunat' }),
+      'GET /v1/lookups/ubigeos': () => json(200, { object: 'list', data: [{ code: '150116', department: 'LIMA', province: 'LIMA', district: 'LINCE' }] }),
+    });
+    const ruc = await session.client.callTool({ name: 'consultar_ruc', arguments: { ruc: '20100047218' } });
+    expect(text(ruc)).toMatch(/^BANCO DE CREDITO DEL PERU \(RUC 20100047218\): ACTIVO y HABIDO\./);
+    const tc = await session.client.callTool({ name: 'tipo_de_cambio', arguments: { date: '2026-11-22' } });
+    expect(text(tc)).toMatch(/^Tipo de cambio del dólar para 2026-11-22 \(sin publicación ese día; se usa la del 2026-11-21\): compra 3.470, venta 3.484\./);
+    const ubigeo = await session.client.callTool({ name: 'buscar_ubigeo', arguments: { q: 'lince' } });
+    expect(text(ubigeo)).toMatch(/^1 ubigeo: 150116 LINCE, LIMA, LIMA\./);
+    expect(session.calls.map((c) => c.body)).toContainEqual({ ruc: '20100047218' });
+  });
+
+  it('consultar_ruc: el error del padrón llega con su código', async () => {
+    session = await connect({ 'POST /v1/lookups/ruc': () => json(404, { error: 'RUC_NOT_FOUND', message: 'El RUC no figura en el padrón', requestId: 'req_1' }) });
+    const r = await session.client.callTool({ name: 'consultar_ruc', arguments: { ruc: '20000000001' } });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain('Error 404 RUC_NOT_FOUND: El RUC no figura en el padrón');
+    const bad = await session.client.callTool({ name: 'consultar_ruc', arguments: { ruc: '123' } });
+    expect(bad.isError).toBe(true);
   });
 
   it('emitir_comprobante sin confirmar: true no llama a la API', async () => {

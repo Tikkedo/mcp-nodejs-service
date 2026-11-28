@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { TikkedoError, type Despatch, type Document, type Tikkedo } from '@tikkedo/node';
 import { z } from 'zod';
-import { confirmar, despatchBody, documentBody, idempotencyKey, listDocumentsInput } from './schemas.js';
+import { confirmar, despatchBody, documentBody, idempotencyKey, isoDate, listDocumentsInput } from './schemas.js';
 
 const DOCS = 'https://docs.tikkedo.com';
 
@@ -192,6 +192,27 @@ export function createHandlers(ctx: ToolContext) {
           ultimaLectura: s.lastCheckAt,
         });
       }),
+
+    consultar_ruc: ({ ruc }: { ruc: string }) =>
+      run(async () => {
+        const r = await tikkedo.lookups.ruc(ruc);
+        const state = [r.taxpayerStatus, r.domicileCondition].filter(Boolean).join(' y ');
+        return ok(`${r.name} (RUC ${r.ruc})${state ? `: ${state}` : ''}. Padrón de SUNAT del ${r.padronDate ?? 'día'}.`, r);
+      }),
+
+    tipo_de_cambio: ({ date }: { date?: string }) =>
+      run(async () => {
+        const x = await tikkedo.lookups.exchangeRate(date ? { date } : {});
+        const when = x.publishedDate === x.date ? x.date : `${x.date} (sin publicación ese día; se usa la del ${x.publishedDate})`;
+        return ok(`Tipo de cambio del dólar para ${when}: compra ${x.buy}, venta ${x.sell}.`, x);
+      }),
+
+    buscar_ubigeo: ({ q, limit }: { q: string; limit?: number }) =>
+      run(async () => {
+        const { data } = await tikkedo.lookups.ubigeos({ q, limit: limit ?? 10 });
+        const list = data.map((u) => `${u.code} ${u.district}, ${u.province}, ${u.department}`).join('; ');
+        return ok(data.length ? `${data.length} ubigeo${data.length === 1 ? '' : 's'}: ${list}.` : `No hay ubigeos que coincidan con "${q}".`, { ubigeos: data });
+      }),
   };
 }
 
@@ -204,8 +225,14 @@ const anularInput = {
   confirmar,
 };
 const seriesInput = { issuerRuc: z.string().regex(/^\d{11}$/).describe('RUC emisor, 11 dígitos.') };
+const rucInput = { ruc: z.string().regex(/^\d{11}$/).describe('RUC de 11 dígitos, con dígito verificador válido.') };
+const exchangeRateInput = { date: isoDate.optional().describe('Fecha AAAA-MM-DD; por defecto, hoy en Lima.') };
+const ubigeoInput = {
+  q: z.string().trim().min(1).max(100).describe('Nombre de distrito, provincia o departamento, o el inicio del código (p. ej. "lince" o "1501").'),
+  limit: z.number().int().min(1).max(20).optional().describe('Máximo de resultados, de 1 a 20; por defecto 10.'),
+};
 
-/** Registra las 8 herramientas en el servidor MCP. */
+/** Registra las 11 herramientas en el servidor MCP. Las consultas (RUC, tipo de cambio, ubigeo) son de solo lectura: no piden confirmar. */
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   const h = createHandlers(ctx);
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
@@ -277,5 +304,35 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     'estado_sunat',
     { title: 'Estado de SUNAT', description: 'Estado actual de los servicios de SUNAT y de la API de Tikkedo, con incidentes abiertos. Útil si una emisión queda en pending.', annotations: readOnly },
     h.estado_sunat,
+  );
+  server.registerTool(
+    'consultar_ruc',
+    {
+      title: 'Consultar RUC',
+      description: `Razón social, estado, condición y domicilio fiscal de un RUC según el padrón de SUNAT. Útil para completar los datos del cliente antes de emitir. Guía: ${DOCS}/referencia/consultas/`,
+      inputSchema: rucInput,
+      annotations: readOnly,
+    },
+    h.consultar_ruc,
+  );
+  server.registerTool(
+    'tipo_de_cambio',
+    {
+      title: 'Tipo de cambio',
+      description: 'Tipo de cambio del dólar publicado por SUNAT (compra y venta, 3 decimales). Si ese día no hubo publicación, devuelve la última anterior.',
+      inputSchema: exchangeRateInput,
+      annotations: readOnly,
+    },
+    h.tipo_de_cambio,
+  );
+  server.registerTool(
+    'buscar_ubigeo',
+    {
+      title: 'Buscar ubigeo',
+      description: 'Busca el código de ubigeo del INEI de un distrito por nombre (distrito, provincia o departamento) o por el inicio del código. Útil para las direcciones de partida y llegada de una guía.',
+      inputSchema: ubigeoInput,
+      annotations: readOnly,
+    },
+    h.buscar_ubigeo,
   );
 }

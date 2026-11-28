@@ -60,7 +60,7 @@ describe('cli', () => {
     const client = new Client({ name: 'test', version: '0.0.0' });
     await client.connect(transport);
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(8);
+    expect(tools).toHaveLength(11);
     await client.close();
     expect(stderr).toMatch(/tikkedo-mcp listo \(sandbox/);
     expect(stderr).not.toContain('supersecreta');
