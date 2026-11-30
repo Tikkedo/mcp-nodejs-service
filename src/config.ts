@@ -1,5 +1,6 @@
 /** Configuración del servidor, leída del entorno. */
 export interface Config {
+  /** Vacía si no se configuró: solo se pueden listar las herramientas y leer los catálogos. */
   apiKey: string;
   baseUrl: string;
   /** `production` si la llave es `tk_live_`: las emisiones son documentos fiscales reales. */
@@ -11,16 +12,13 @@ export interface Config {
 /** Error de configuración: el servidor no debe arrancar. El mensaje nunca incluye la llave. */
 export class ConfigError extends Error {}
 
-/** Lee `TIKKEDO_API_KEY` (obligatoria) y `TIKKEDO_BASE_URL` (opcional). */
+/**
+ * Lee `TIKKEDO_API_KEY` y `TIKKEDO_BASE_URL` (opcional). Sin llave el servidor arranca igual (`apiKey` ''), para que un cliente
+ * o un directorio MCP pueda listar las herramientas; al llamarlas responden que falta, sin contactar a la API.
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const apiKey = env.TIKKEDO_API_KEY?.trim();
-  if (!apiKey) {
-    throw new ConfigError(
-      'Falta TIKKEDO_API_KEY. Define la variable de entorno con tu llave de Tikkedo (usa una tk_test_ de sandbox para probar). ' +
-        'Ver https://docs.tikkedo.com/autenticacion/',
-    );
-  }
-  if (!isApiKey(apiKey)) {
+  const apiKey = env.TIKKEDO_API_KEY?.trim() ?? '';
+  if (apiKey && !isApiKey(apiKey)) {
     throw new ConfigError('TIKKEDO_API_KEY no tiene el formato esperado (debe empezar con tk_test_ o tk_live_).');
   }
   return { apiKey, baseUrl: loadBaseUrl(env), environment: environmentOf(apiKey), allowLiveWrites: loadAllowLiveWrites(env) };

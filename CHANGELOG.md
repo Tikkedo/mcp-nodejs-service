@@ -6,6 +6,7 @@ Todos los cambios relevantes de este paquete se documentan aquí. El formato sig
 
 ### Cambiado
 
+- Sin `TIKKEDO_API_KEY` el servidor local arranca y lista sus herramientas; al llamarlas responden que falta la llave, sin contactar a la API.
 - **Candado de producción:** con una llave `tk_live_`, emitir y anular están bloqueados por defecto. Se permiten con `TIKKEDO_MCP_ALLOW_LIVE_WRITES=true`; en modo HTTP, además con la cabecera `X-Tikkedo-Allow-Live-Writes: true` de cada cliente. `confirmar: true` se sigue exigiendo.
 
 ### Añadido

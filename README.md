@@ -11,11 +11,24 @@ Está construido sobre el SDK oficial [`@tikkedo/node`](https://github.com/Tikke
 - Node.js 18 o superior.
 - Una llave de API de Tikkedo. Usa una llave **`tk_test_`** (sandbox) para probar: los comprobantes van a la beta de SUNAT y no tienen valor fiscal.
 
+## Instalación
+
+`@tikkedo/mcp` **todavía no está publicado en npm**: no lo instales con `npx` ni `npm`; si aparece ahí un paquete con ese nombre antes de que esta nota desaparezca, no es nuestro. Mientras tanto, compílalo desde el código:
+
+```bash
+git clone https://github.com/Tikkedo/sdk-nodejs-library.git
+git clone https://github.com/Tikkedo/mcp-nodejs-service.git
+(cd sdk-nodejs-library && npx -y pnpm@10.12.1 install --frozen-lockfile && npx -y pnpm@10.12.1 build)
+cd mcp-nodejs-service && npx -y pnpm@10.12.1 install --frozen-lockfile && npx -y pnpm@10.12.1 build
+```
+
+En los ejemplos, reemplaza `/ruta/a` por la carpeta donde lo clonaste.
+
 ## Configuración
 
 | Variable | Obligatoria | Descripción |
 |---|---|---|
-| `TIKKEDO_API_KEY` | Sí | Llave `tk_test_…` (sandbox) o `tk_live_…` (producción). Sin ella el servidor no arranca. |
+| `TIKKEDO_API_KEY` | Sí | Llave `tk_test_…` (sandbox) o `tk_live_…` (producción). Sin ella solo se listan las herramientas: al llamarlas responden que falta. |
 | `TIKKEDO_BASE_URL` | No | Por defecto `https://api.tikkedo.com`. |
 | `TIKKEDO_MCP_ALLOW_LIVE_WRITES` | No | `true` permite emitir y anular con llaves `tk_live_` (ver [Seguridad](#seguridad)). Por defecto, bloqueado. |
 
@@ -24,7 +37,7 @@ El servidor nunca escribe la llave en sus registros.
 ### Claude Code
 
 ```bash
-claude mcp add tikkedo --env TIKKEDO_API_KEY=tk_test_xxxxxxxx -- npx -y @tikkedo/mcp
+claude mcp add tikkedo --env TIKKEDO_API_KEY=tk_test_xxxxxxxx -- node /ruta/a/mcp-nodejs-service/dist/cli.js
 ```
 
 ### Claude Desktop
@@ -35,8 +48,8 @@ En `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/`,
 {
   "mcpServers": {
     "tikkedo": {
-      "command": "npx",
-      "args": ["-y", "@tikkedo/mcp"],
+      "command": "node",
+      "args": ["/ruta/a/mcp-nodejs-service/dist/cli.js"],
       "env": { "TIKKEDO_API_KEY": "tk_test_xxxxxxxx" }
     }
   }
@@ -51,8 +64,8 @@ En `~/.cursor/mcp.json` (global) o `.cursor/mcp.json` (proyecto):
 {
   "mcpServers": {
     "tikkedo": {
-      "command": "npx",
-      "args": ["-y", "@tikkedo/mcp"],
+      "command": "node",
+      "args": ["/ruta/a/mcp-nodejs-service/dist/cli.js"],
       "env": { "TIKKEDO_API_KEY": "tk_test_xxxxxxxx" }
     }
   }

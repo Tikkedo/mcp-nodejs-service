@@ -1,4 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer as createHttp } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -10,9 +12,8 @@ const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 const tsx = ['--import', 'tsx', cli];
 
 describe('loadConfig', () => {
-  it('exige TIKKEDO_API_KEY', () => {
-    expect(() => loadConfig({})).toThrow(ConfigError);
-    expect(() => loadConfig({ TIKKEDO_API_KEY: '  ' })).toThrow(/Falta TIKKEDO_API_KEY/);
+  it('sin TIKKEDO_API_KEY (o en blanco) arranca sin llave', () => {
+    for (const env of [{}, { TIKKEDO_API_KEY: '  ' }]) expect(loadConfig(env)).toMatchObject({ apiKey: '', allowLiveWrites: false });
   });
 
   it('rechaza llaves con otro formato sin mostrarlas', () => {
@@ -39,14 +40,23 @@ describe('loadConfig', () => {
 });
 
 describe('cli', () => {
-  it('sin llave sale con código 1 y un mensaje claro en stderr', () => {
-    const env = { ...process.env };
-    delete env.TIKKEDO_API_KEY;
-    const r = spawnSync(process.execPath, tsx, { env, encoding: 'utf8', timeout: 15_000 });
-    expect(r.status).toBe(1);
-    expect(r.stderr).toMatch(/Falta TIKKEDO_API_KEY/);
-    expect(r.stdout).toBe('');
-  });
+  it('sin llave lista las 15 herramientas, pero ninguna llama a la API', async () => {
+    const hits: string[] = [];
+    const api = createHttp((req, res) => { hits.push(req.url ?? ''); res.end('{}'); }).listen(0, '127.0.0.1');
+    await once(api, 'listening');
+    const baseUrl = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: tsx, env: { PATH: process.env.PATH ?? '', TIKKEDO_BASE_URL: baseUrl }, stderr: 'pipe' }));
+    expect((await client.listTools()).tools).toHaveLength(15);
+    for (const [name, args] of [['consultar_ruc', { ruc: '20100047218' }], ['estado_sunat', {}], ['anular_comprobante', { id: '00000000-0000-4000-8000-000000000000', reason: 'Error', confirmar: true }]] as const) {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError, name).toBe(true);
+      expect(JSON.stringify(result.content), name).toContain('Falta TIKKEDO_API_KEY');
+    }
+    expect(hits).toEqual([]);
+    await client.close();
+    api.close();
+  }, 20_000);
 
   it('con llave responde por stdio y no escribe la llave en stderr', async () => {
     const transport = new StdioClientTransport({

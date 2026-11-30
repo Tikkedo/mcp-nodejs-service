@@ -9,7 +9,7 @@ import { VERSION } from './version.js';
  * Arma el servidor MCP con las herramientas y los catálogos SUNAT como recursos.
  * @param tikkedo Cliente ya construido; las pruebas pasan uno con `fetch` falso.
  */
-export function createServer(config: Config, tikkedo: Tikkedo = new Tikkedo({ apiKey: config.apiKey, baseUrl: config.baseUrl })): McpServer {
+export function createServer(config: Config, tikkedo: Tikkedo = new Tikkedo({ apiKey: config.apiKey || 'tk_test_sin_configurar', baseUrl: config.baseUrl })): McpServer {
   const environment =
     config.environment === 'production'
       ? 'PRODUCCIÓN (llave tk_live_): cada emisión es un documento fiscal real ante SUNAT.'
@@ -24,7 +24,7 @@ export function createServer(config: Config, tikkedo: Tikkedo = new Tikkedo({ ap
         'Para completar los datos de un cliente con RUC usa consultar_ruc; para un ubigeo, buscar_ubigeo. Documentación: https://docs.tikkedo.com',
     },
   );
-  registerTools(server, { tikkedo, baseUrl: config.baseUrl, writesAllowed: config.environment === 'sandbox' || config.allowLiveWrites === true });
+  registerTools(server, { tikkedo, baseUrl: config.baseUrl, writesAllowed: config.environment === 'sandbox' || config.allowLiveWrites === true, missingKey: !config.apiKey });
   for (const c of catalogs) {
     server.registerResource(
       c.slug,

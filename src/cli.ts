@@ -23,7 +23,7 @@ try {
     const config = loadConfig();
     const server = createServer(config);
     await server.connect(new StdioServerTransport());
-    console.error(`tikkedo-mcp listo (${config.environment}, ${config.baseUrl})`);
+    console.error(`tikkedo-mcp listo (${config.apiKey ? config.environment : 'sin TIKKEDO_API_KEY: solo lista herramientas'}, ${config.baseUrl})`);
   }
 } catch (error) {
   console.error(error instanceof ConfigError ? `tikkedo-mcp: ${error.message}` : error);

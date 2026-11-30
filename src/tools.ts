@@ -18,6 +18,8 @@ export interface ToolContext {
   baseUrl: string;
   /** `false`: emitir y anular se niegan sin llamar a la API (llave `tk_live_` sin el permiso activado). */
   writesAllowed: boolean;
+  /** `true` si no hay llave: toda herramienta responde que falta, sin llamar a la API. */
+  missingKey?: boolean;
 }
 
 const DOCUMENT_TYPES: Record<string, string> = { '01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', '08': 'Nota de débito' };
@@ -147,6 +149,9 @@ function writeBlocked(ctx: ToolContext, confirmed: unknown): CallToolResult | nu
 export function createHandlers(ctx: ToolContext) {
   const { tikkedo } = ctx;
   const run = async (fn: () => Promise<CallToolResult>) => {
+    if (ctx.missingKey) {
+      return fail('Falta TIKKEDO_API_KEY: el usuario debe definirla en la configuración del servidor MCP (usa una tk_test_ de sandbox para probar). Ver https://docs.tikkedo.com/autenticacion/');
+    }
     try {
       return await fn();
     } catch (error) {
