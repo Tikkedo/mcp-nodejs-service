@@ -4,6 +4,8 @@ export interface Config {
   baseUrl: string;
   /** `production` si la llave es `tk_live_`: las emisiones son documentos fiscales reales. */
   environment: 'sandbox' | 'production';
+  /** Permite emitir y anular con una llave `tk_live_`. Sin él (por defecto) esas herramientas se niegan; en sandbox no influye. */
+  allowLiveWrites?: boolean;
 }
 
 /** Error de configuración: el servidor no debe arrancar. El mensaje nunca incluye la llave. */
@@ -21,7 +23,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!isApiKey(apiKey)) {
     throw new ConfigError('TIKKEDO_API_KEY no tiene el formato esperado (debe empezar con tk_test_ o tk_live_).');
   }
-  return { apiKey, baseUrl: loadBaseUrl(env), environment: environmentOf(apiKey) };
+  return { apiKey, baseUrl: loadBaseUrl(env), environment: environmentOf(apiKey), allowLiveWrites: loadAllowLiveWrites(env) };
+}
+
+/**
+ * Lee `TIKKEDO_MCP_ALLOW_LIVE_WRITES`. Solo `true` exacto lo activa: un valor mal escrito deja el candado puesto.
+ * Está en el entorno y no en los argumentos de la herramienta para que el modelo no pueda dárselo a sí mismo.
+ */
+export function loadAllowLiveWrites(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.TIKKEDO_MCP_ALLOW_LIVE_WRITES === 'true';
 }
 
 /** `true` si la llave tiene el formato `tk_test_…` o `tk_live_…`. */

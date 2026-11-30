@@ -15,10 +15,14 @@ export interface HttpOptions {
   host: string;
   /** Orígenes de navegador aceptados en la cabecera Origin. Los clientes nativos no la envían. */
   allowedOrigins?: string[];
+  /** El operador permite emitir y anular con llaves `tk_live_`. Además, cada cliente debe pedirlo con la cabecera LIVE_WRITES_HEADER. */
+  allowLiveWrites?: boolean;
   /** fetch para llamar a la API de Tikkedo; las pruebas pasan uno falso. */
   fetch?: typeof fetch;
 }
 
+/** La pone la persona en la configuración de su cliente MCP: el modelo no controla las cabeceras. */
+const LIVE_WRITES_HEADER = 'x-tikkedo-allow-live-writes';
 const MAX_BODY_BYTES = 1024 * 1024;
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
@@ -67,7 +71,9 @@ export function createHttpServer(options: HttpOptions): Server {
       return reply(res, 401, rpcError('Falta la cabecera Authorization: Bearer tk_test_… o tk_live_….'), { 'WWW-Authenticate': 'Bearer' });
     }
 
-    const config = { apiKey, baseUrl: options.baseUrl, environment: environmentOf(apiKey) };
+    // Los dos permisos: un servidor compartido no debe abrir las emisiones reales de todos sus clientes.
+    const allowLiveWrites = options.allowLiveWrites === true && req.headers[LIVE_WRITES_HEADER] === 'true';
+    const config = { apiKey, baseUrl: options.baseUrl, environment: environmentOf(apiKey), allowLiveWrites };
     const server = createServer(config, new Tikkedo({ apiKey, baseUrl: options.baseUrl, fetch: options.fetch }));
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: MAX_BODY_BYTES });
     res.on('close', () => void server.close());

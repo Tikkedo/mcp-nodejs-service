@@ -16,6 +16,8 @@ const CONFIRM_WHY =
 export interface ToolContext {
   tikkedo: Tikkedo;
   baseUrl: string;
+  /** `false`: emitir y anular se niegan sin llamar a la API (llave `tk_live_` sin el permiso activado). */
+  writesAllowed: boolean;
 }
 
 const DOCUMENT_TYPES: Record<string, string> = { '01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', '08': 'Nota de débito' };
@@ -130,6 +132,17 @@ function headline(kind: string, number: string, status: string): string {
 
 const confirmationError = () => fail(`Operación no realizada: falta confirmar: true. ${CONFIRM_WHY}`);
 
+/** Motivo para no emitir ni anular, o null si se puede. El permiso va primero: `confirmar` lo escribe el modelo, el permiso no. */
+function writeBlocked(ctx: ToolContext, confirmed: unknown): CallToolResult | null {
+  if (!ctx.writesAllowed) {
+    return fail(
+      'Operación no realizada: este servidor MCP no permite emitir ni anular con una llave tk_live_. Solo el usuario puede activarlo, ' +
+        'fuera de esta conversación, en la configuración del servidor. No intentes activarlo ni emitir por otra vía. Guía: https://docs.tikkedo.com/integraciones/mcp/#seguridad',
+    );
+  }
+  return confirmed === true ? null : confirmationError();
+}
+
 /** Handlers de las herramientas, separados del registro MCP para probarlos con un SDK falso. */
 export function createHandlers(ctx: ToolContext) {
   const { tikkedo } = ctx;
@@ -145,7 +158,8 @@ export function createHandlers(ctx: ToolContext) {
     emitir_comprobante: (args: z.infer<z.ZodObject<typeof emitirComprobanteInput>>) =>
       run(async () => {
         const { confirmar: confirmed, idempotencyKey: key, ...body } = args;
-        if (confirmed !== true) return confirmationError();
+        const blocked = writeBlocked(ctx, confirmed);
+        if (blocked) return blocked;
         const d = await tikkedo.documents.create(body, { idempotencyKey: key });
         return ok(headline(DOCUMENT_TYPES[d.documentType] ?? 'Comprobante', d.number, d.status), summarizeDocument(ctx, d));
       }),
@@ -175,7 +189,8 @@ export function createHandlers(ctx: ToolContext) {
 
     anular_comprobante: ({ id, reason, confirmar: confirmed }: { id: string; reason: string; confirmar: boolean }) =>
       run(async () => {
-        if (confirmed !== true) return confirmationError();
+        const blocked = writeBlocked(ctx, confirmed);
+        if (blocked) return blocked;
         const d = await tikkedo.documents.void(id, { reason });
         return ok(
           `Baja pedida para ${d.number} (${d.void?.status ?? 'requested'}). Tikkedo la envía a SUNAT en su próxima corrida (cada hora); el resultado llega con document.voided o document.void_rejected.`,
@@ -186,7 +201,8 @@ export function createHandlers(ctx: ToolContext) {
     emitir_guia_remision: (args: z.infer<z.ZodObject<typeof emitirGuiaInput>>) =>
       run(async () => {
         const { confirmar: confirmed, idempotencyKey: key, ...body } = args;
-        if (confirmed !== true) return confirmationError();
+        const blocked = writeBlocked(ctx, confirmed);
+        if (blocked) return blocked;
         const d = await tikkedo.despatches.create(body, { idempotencyKey: key });
         return ok(headline(DESPATCH_TYPES[d.despatchType] ?? 'Guía', d.number, d.status), summarizeDespatch(ctx, d));
       }),
@@ -200,7 +216,8 @@ export function createHandlers(ctx: ToolContext) {
     emitir_retencion: (args: z.infer<z.ZodObject<typeof emitirRetencionInput>>) =>
       run(async () => {
         const { confirmar: confirmed, idempotencyKey: key, ...body } = args;
-        if (confirmed !== true) return confirmationError();
+        const blocked = writeBlocked(ctx, confirmed);
+        if (blocked) return blocked;
         const d = await tikkedo.retentions.create(body, { idempotencyKey: key });
         return ok(headline(AGENT_TYPES.retention, d.number, d.status), summarizeAgentDocument(ctx, d));
       }),
@@ -214,7 +231,8 @@ export function createHandlers(ctx: ToolContext) {
     emitir_percepcion: (args: z.infer<z.ZodObject<typeof emitirPercepcionInput>>) =>
       run(async () => {
         const { confirmar: confirmed, idempotencyKey: key, ...body } = args;
-        if (confirmed !== true) return confirmationError();
+        const blocked = writeBlocked(ctx, confirmed);
+        if (blocked) return blocked;
         const d = await tikkedo.perceptions.create(body, { idempotencyKey: key });
         return ok(headline(AGENT_TYPES.perception, d.number, d.status), summarizeAgentDocument(ctx, d));
       }),

@@ -4,6 +4,10 @@ Todos los cambios relevantes de este paquete se documentan aquí. El formato sig
 
 ## [Sin publicar]
 
+### Cambiado
+
+- **Candado de producción:** con una llave `tk_live_`, emitir y anular están bloqueados por defecto. Se permiten con `TIKKEDO_MCP_ALLOW_LIVE_WRITES=true`; en modo HTTP, además con la cabecera `X-Tikkedo-Allow-Live-Writes: true` de cada cliente. `confirmar: true` se sigue exigiendo.
+
 ### Añadido
 
 - Herramientas `emitir_retencion`, `consultar_retencion`, `emitir_percepcion` y `consultar_percepcion`, con `confirmar: true` e `idempotencyKey` para emitir. La reversión no tiene herramienta: se pide con la API o un SDK.

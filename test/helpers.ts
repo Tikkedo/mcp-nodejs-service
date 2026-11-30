@@ -33,10 +33,10 @@ export function fakeFetch(routes: Record<string, Route>) {
 export const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 /** Cliente MCP conectado en memoria a un servidor que usa el fetch falso. */
-export async function connect(routes: Record<string, Route>, apiKey = 'tk_test_abc') {
+export async function connect(routes: Record<string, Route>, apiKey = 'tk_test_abc', allowLiveWrites?: boolean) {
   const { fetch, calls } = fakeFetch(routes);
   const baseUrl = 'https://api.tikkedo.com';
-  const config = { apiKey, baseUrl, environment: apiKey.startsWith('tk_live_') ? 'production' : 'sandbox' } as const;
+  const config = { apiKey, baseUrl, environment: apiKey.startsWith('tk_live_') ? 'production' : 'sandbox', allowLiveWrites } as const;
   const server = createServer(config, new Tikkedo({ apiKey, baseUrl, fetch, maxRetries: 0 }));
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test', version: '0.0.0' });

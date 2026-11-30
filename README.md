@@ -17,6 +17,7 @@ Está construido sobre el SDK oficial [`@tikkedo/node`](https://github.com/Tikke
 |---|---|---|
 | `TIKKEDO_API_KEY` | Sí | Llave `tk_test_…` (sandbox) o `tk_live_…` (producción). Sin ella el servidor no arranca. |
 | `TIKKEDO_BASE_URL` | No | Por defecto `https://api.tikkedo.com`. |
+| `TIKKEDO_MCP_ALLOW_LIVE_WRITES` | No | `true` permite emitir y anular con llaves `tk_live_` (ver [Seguridad](#seguridad)). Por defecto, bloqueado. |
 
 El servidor nunca escribe la llave en sus registros.
 
@@ -78,6 +79,7 @@ tikkedo-mcp --http --host 0.0.0.0 --port 8094
 | Variable | Obligatoria | Descripción |
 |---|---|---|
 | `TIKKEDO_BASE_URL` | No | Por defecto `https://api.tikkedo.com`. |
+| `TIKKEDO_MCP_ALLOW_LIVE_WRITES` | No | `true` permite emitir y anular con llaves `tk_live_` (ver [Seguridad](#seguridad)). Por defecto, bloqueado. |
 | `TIKKEDO_MCP_ALLOWED_ORIGINS` | No | Orígenes de navegador permitidos, por ejemplo `https://app.ejemplo.com`. Los clientes nativos no envían `Origin`. |
 | `PORT` | No | Puerto si no se pasa `--port` (por defecto `8094`). |
 
@@ -169,6 +171,7 @@ Los catálogos SUNAT de la documentación se publican como recursos de solo lect
 
 ## Seguridad
 
+- **Candado de producción.** Con una llave `tk_live_`, las herramientas que emiten o anulan están bloqueadas por defecto y no llaman a la API, aunque el asistente envíe `confirmar: true`: ese valor lo escribe el modelo; el permiso, solo tú. En modo local se activa con `TIKKEDO_MCP_ALLOW_LIVE_WRITES=true` en la configuración del servidor (solo ese valor exacto). En modo HTTP hacen falta los dos: esa variable en el servidor y la cabecera `X-Tikkedo-Allow-Live-Writes: true` en tu cliente MCP. Las consultas y el sandbox no cambian. El candado limita las herramientas del MCP: no reduce los permisos de la llave, así que un asistente que tenga tu llave y acceso a la terminal podría llamar a la API directamente.
 - **Confirmación explícita.** Emitir y anular crean o modifican documentos fiscales que no se pueden borrar: un comprobante emitido solo se anula o se corrige con una nota. Por eso esas herramientas exigen `confirmar: true`; el servidor responde con error si falta. El asistente debe mostrarte los datos y esperar tu aprobación antes de llamarlas.
 - **Idempotencia obligatoria.** Las emisiones exigen una `idempotencyKey` que identifique la venta (por ejemplo, `pedido-1042`). Si el asistente repite la llamada con la misma llave y el mismo cuerpo, la API devuelve el comprobante original en lugar de emitir otro.
 - **Sandbox primero.** Configura una llave `tk_test_` hasta validar el flujo completo. Con una llave `tk_live_` cada emisión es un comprobante real ante SUNAT; el servidor lo indica en sus instrucciones al asistente. Hoy la emisión en producción responde `403 PRODUCTION_NOT_ENABLED`.

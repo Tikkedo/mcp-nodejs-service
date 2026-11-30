@@ -28,7 +28,7 @@ describe('loadConfig', () => {
   });
 
   it('detecta el ambiente y la URL', () => {
-    expect(loadConfig({ TIKKEDO_API_KEY: 'tk_test_x' })).toEqual({ apiKey: 'tk_test_x', baseUrl: 'https://api.tikkedo.com', environment: 'sandbox' });
+    expect(loadConfig({ TIKKEDO_API_KEY: 'tk_test_x' })).toEqual({ apiKey: 'tk_test_x', baseUrl: 'https://api.tikkedo.com', environment: 'sandbox', allowLiveWrites: false });
     expect(loadConfig({ TIKKEDO_API_KEY: 'tk_live_x', TIKKEDO_BASE_URL: 'http://localhost:8090' })).toMatchObject({ baseUrl: 'http://localhost:8090', environment: 'production' });
     expect(() => loadConfig({ TIKKEDO_API_KEY: 'tk_test_x', TIKKEDO_BASE_URL: 'no es url' })).toThrow(/TIKKEDO_BASE_URL/);
   });

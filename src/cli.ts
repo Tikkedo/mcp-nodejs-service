@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { parseArgs } from 'node:util';
-import { ConfigError, loadBaseUrl, loadConfig } from './config.js';
+import { ConfigError, loadAllowLiveWrites, loadBaseUrl, loadConfig } from './config.js';
 import { createHttpServer } from './http.js';
 import { createServer } from './server.js';
 
@@ -16,7 +16,7 @@ try {
     const host = values.host ?? '127.0.0.1';
     const port = Number(values.port ?? process.env.PORT ?? 8094);
     const allowedOrigins = process.env.TIKKEDO_MCP_ALLOWED_ORIGINS?.split(',').map((o) => o.trim()).filter(Boolean);
-    createHttpServer({ baseUrl, host, allowedOrigins }).listen(port, host, () => {
+    createHttpServer({ baseUrl, host, allowedOrigins, allowLiveWrites: loadAllowLiveWrites() }).listen(port, host, () => {
       console.error(`tikkedo-mcp listo en http://${host}:${port}/mcp (${baseUrl})`);
     });
   } else {

@@ -24,7 +24,7 @@ export function createServer(config: Config, tikkedo: Tikkedo = new Tikkedo({ ap
         'Para completar los datos de un cliente con RUC usa consultar_ruc; para un ubigeo, buscar_ubigeo. Documentación: https://docs.tikkedo.com',
     },
   );
-  registerTools(server, { tikkedo, baseUrl: config.baseUrl });
+  registerTools(server, { tikkedo, baseUrl: config.baseUrl, writesAllowed: config.environment === 'sandbox' || config.allowLiveWrites === true });
   for (const c of catalogs) {
     server.registerResource(
       c.slug,
