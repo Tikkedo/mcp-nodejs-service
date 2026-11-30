@@ -65,7 +65,7 @@ describe('servidor HTTP', () => {
   it('initialize y tools/list con llave', async () => {
     const client = await connect('tk_test_uno');
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(11);
+    expect(tools).toHaveLength(15);
     await client.close();
   });
 

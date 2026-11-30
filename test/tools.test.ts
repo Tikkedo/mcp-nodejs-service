@@ -29,13 +29,13 @@ let session: Awaited<ReturnType<typeof connect>>;
 afterEach(() => session?.close());
 
 describe('herramientas', () => {
-  it('expone las 11 herramientas con descripciones en español y avisos de seguridad', async () => {
+  it('expone las 15 herramientas con descripciones en español y avisos de seguridad', async () => {
     session = await connect({});
     const { tools } = await session.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['anular_comprobante', 'buscar_ubigeo', 'consultar_comprobante', 'consultar_guia', 'consultar_ruc', 'emitir_comprobante', 'emitir_guia_remision', 'estado_sunat', 'listar_comprobantes', 'listar_series', 'tipo_de_cambio'].sort(),
+      ['anular_comprobante', 'buscar_ubigeo', 'consultar_comprobante', 'consultar_guia', 'consultar_percepcion', 'consultar_retencion', 'consultar_ruc', 'emitir_comprobante', 'emitir_guia_remision', 'emitir_percepcion', 'emitir_retencion', 'estado_sunat', 'listar_comprobantes', 'listar_series', 'tipo_de_cambio'].sort(),
     );
-    for (const name of ['emitir_comprobante', 'emitir_guia_remision', 'anular_comprobante']) {
+    for (const name of ['emitir_comprobante', 'emitir_guia_remision', 'emitir_retencion', 'emitir_percepcion', 'anular_comprobante']) {
       const tool = tools.find((t) => t.name === name)!;
       expect(tool.description).toMatch(/confirmar: true/);
       expect(tool.description).toMatch(/tk_live_/);
@@ -175,6 +175,31 @@ describe('herramientas', () => {
     expect(session.calls[0]!.headers['Idempotency-Key']).toBe('g-1');
     const got = await session.client.callTool({ name: 'consultar_guia', arguments: { id: GUIA_ID } });
     expect(text(got)).toContain('T001-42');
+  });
+
+  it.each([
+    ['retencion', 'retentions', 'R001', { supplier: { documentType: '6', documentNumber: '20123456789', name: 'Comercial Andina SAC' } }, '01', 'F001-128', { retained: 35.4, paid: 1144.6 }],
+    ['percepcion', 'perceptions', 'P001', { customer: { documentType: '1', documentNumber: '45678912', name: 'Juan Pérez' } }, '03', 'B001-9', { perceived: 23.6, collected: 1203.6 }],
+  ])('emitir_%s y consultar_%s', async (tool, path, series, party, documentType, number, totals) => {
+    const body = { series, ...party, items: [{ documentType, number, issueDate: '2026-11-27', total: '1180.00', payment: { number: 1, amount: '1180.00', date: '2026-11-27' } }] };
+    const created = {
+      id: GUIA_ID, object: path.slice(0, -1), number: `${series}-1`, status: 'pending', environment: 'sandbox', issuer: { ruc: '20000000001' }, issueDate: '2026-11-27',
+      ...party, regime: { code: '01', rate: '3.00' }, totals, sunat: despatch.sunat, void: null, links: { xml: `/v1/${path}/${GUIA_ID}/xml`, cdr: '', pdf: '' },
+    };
+    session = await connect({ [`POST /v1/${path}`]: () => json(202, created), [`GET /v1/${path}/${GUIA_ID}`]: () => json(200, created) });
+    const emit = (extra: object) => session.client.callTool({ name: `emitir_${tool}`, arguments: { ...body, idempotencyKey: 'pago-1', confirmar: true, ...extra } });
+    // Nada de esto llega a la API: sin confirmar, sin llave, serie ajena, campo desconocido en la línea, importe no numérico.
+    for (const bad of [{ confirmar: false }, { idempotencyKey: undefined }, { series: 'F001' }, { items: [{ ...body.items[0], retained: 1 }] }, { items: [{ ...body.items[0], total: 'abc' }] }]) {
+      expect((await emit(bad)).isError, JSON.stringify(bad)).toBe(true);
+    }
+    expect(session.calls).toHaveLength(0);
+    const r = await emit({});
+    expect(text(r)).toContain(`${series}-1: pending.`);
+    expect(JSON.parse(text(r).split('\n\n')[1]!)).toMatchObject({ totales: totals, reversion: null, ...(tool === 'retencion' ? { proveedor: {} } : { cliente: {} }) });
+    expect(session.calls[0]!.body).toEqual(body);
+    expect(session.calls[0]!.headers['Idempotency-Key']).toBe('pago-1');
+    const got = await session.client.callTool({ name: `consultar_${tool}`, arguments: { id: GUIA_ID } });
+    expect(text(got)).toContain(`${series}-1`);
   });
 
   it('listar_series calcula el siguiente número', async () => {

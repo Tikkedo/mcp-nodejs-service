@@ -149,6 +149,10 @@ La imagen escucha en `0.0.0.0:8094`. Al exponerla en internet, sírvela detrás 
 | `anular_comprobante` | Pide la baja ante SUNAT (hasta 7 días después de la emisión). | `confirmar: true` |
 | `emitir_guia_remision` | Emite una guía remitente (09) o transportista (31). | `confirmar: true` e `idempotencyKey` |
 | `consultar_guia` | Estado actual de una guía por su `id`. | — |
+| `emitir_retencion` | Emite un comprobante de retención (20). | `confirmar: true` e `idempotencyKey` |
+| `consultar_retencion` | Estado actual de una retención por su `id`. | — |
+| `emitir_percepcion` | Emite un comprobante de percepción (40). | `confirmar: true` e `idempotencyKey` |
+| `consultar_percepcion` | Estado actual de una percepción por su `id`. | — |
 | `listar_series` | Series de un RUC con el último número y el siguiente. | — |
 | `estado_sunat` | Estado de los servicios de SUNAT y de la API, con incidentes abiertos. | — |
 | `consultar_ruc` | Razón social, estado, condición y domicilio de un RUC (padrón de SUNAT). | — |

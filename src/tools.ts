@@ -1,8 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { TikkedoError, type Despatch, type Document, type Tikkedo } from '@tikkedo/node';
+import { TikkedoError, type Despatch, type Document, type Perception, type Retention, type Tikkedo } from '@tikkedo/node';
 import { z } from 'zod';
-import { confirmar, despatchBody, documentBody, idempotencyKey, isoDate, listDocumentsInput } from './schemas.js';
+import { confirmar, despatchBody, documentBody, idempotencyKey, isoDate, listDocumentsInput, perceptionBody, retentionBody } from './schemas.js';
 
 const DOCS = 'https://docs.tikkedo.com';
 
@@ -19,6 +19,7 @@ export interface ToolContext {
 }
 
 const DOCUMENT_TYPES: Record<string, string> = { '01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', '08': 'Nota de débito' };
+const AGENT_TYPES = { retention: 'Comprobante de retención', perception: 'Comprobante de percepción' } as const;
 const DESPATCH_TYPES: Record<string, string> = { '09': 'Guía remitente', '31': 'Guía transportista' };
 
 function ok(summary: string, data: unknown): CallToolResult {
@@ -89,6 +90,30 @@ export function summarizeDespatch(ctx: ToolContext, d: Despatch) {
       ...(d.sunat.ruleFindings.length ? { observaciones: d.sunat.ruleFindings } : {}),
       ...(d.sunat.validationErrors.length ? { erroresValidacion: d.sunat.validationErrors } : {}),
     },
+    enlaces: { xml: absolute(ctx, d.links.xml), cdr: absolute(ctx, d.links.cdr), pdf: absolute(ctx, d.links.pdf) },
+  };
+}
+
+/** Lo esencial de una retención o percepción. */
+export function summarizeAgentDocument(ctx: ToolContext, d: Retention | Perception) {
+  return {
+    id: d.id,
+    tipo: AGENT_TYPES[d.object],
+    numero: d.number,
+    estado: d.status,
+    ambiente: d.environment,
+    emisorRuc: d.issuer.ruc,
+    fechaEmision: d.issueDate,
+    ...(d.object === 'retention' ? { proveedor: d.supplier } : { cliente: d.customer }),
+    regimen: d.regime,
+    totales: d.totals,
+    sunat: {
+      codigo: d.sunat.code,
+      mensaje: d.sunat.message,
+      ...(d.sunat.ruleFindings.length ? { observaciones: d.sunat.ruleFindings } : {}),
+      ...(d.sunat.validationErrors.length ? { erroresValidacion: d.sunat.validationErrors } : {}),
+    },
+    reversion: d.void ?? null,
     enlaces: { xml: absolute(ctx, d.links.xml), cdr: absolute(ctx, d.links.cdr), pdf: absolute(ctx, d.links.pdf) },
   };
 }
@@ -172,6 +197,34 @@ export function createHandlers(ctx: ToolContext) {
         return ok(headline(DESPATCH_TYPES[d.despatchType] ?? 'Guía', d.number, d.status), summarizeDespatch(ctx, d));
       }),
 
+    emitir_retencion: (args: z.infer<z.ZodObject<typeof emitirRetencionInput>>) =>
+      run(async () => {
+        const { confirmar: confirmed, idempotencyKey: key, ...body } = args;
+        if (confirmed !== true) return confirmationError();
+        const d = await tikkedo.retentions.create(body, { idempotencyKey: key });
+        return ok(headline(AGENT_TYPES.retention, d.number, d.status), summarizeAgentDocument(ctx, d));
+      }),
+
+    consultar_retencion: ({ id }: { id: string }) =>
+      run(async () => {
+        const d = await tikkedo.retentions.retrieve(id);
+        return ok(headline(AGENT_TYPES.retention, d.number, d.status), summarizeAgentDocument(ctx, d));
+      }),
+
+    emitir_percepcion: (args: z.infer<z.ZodObject<typeof emitirPercepcionInput>>) =>
+      run(async () => {
+        const { confirmar: confirmed, idempotencyKey: key, ...body } = args;
+        if (confirmed !== true) return confirmationError();
+        const d = await tikkedo.perceptions.create(body, { idempotencyKey: key });
+        return ok(headline(AGENT_TYPES.perception, d.number, d.status), summarizeAgentDocument(ctx, d));
+      }),
+
+    consultar_percepcion: ({ id }: { id: string }) =>
+      run(async () => {
+        const d = await tikkedo.perceptions.retrieve(id);
+        return ok(headline(AGENT_TYPES.perception, d.number, d.status), summarizeAgentDocument(ctx, d));
+      }),
+
     listar_series: ({ issuerRuc }: { issuerRuc: string }) =>
       run(async () => {
         const { data } = await tikkedo.series.list({ issuerRuc });
@@ -219,6 +272,8 @@ export function createHandlers(ctx: ToolContext) {
 const idInput = { id: z.string().uuid().describe('id del documento (UUID), no el número de serie.') };
 const emitirComprobanteInput = { ...documentBody, idempotencyKey, confirmar };
 const emitirGuiaInput = { ...despatchBody, idempotencyKey, confirmar };
+const emitirRetencionInput = { ...retentionBody, idempotencyKey, confirmar };
+const emitirPercepcionInput = { ...perceptionBody, idempotencyKey, confirmar };
 const anularInput = {
   ...idInput,
   reason: z.string().trim().min(3).max(100).describe('Motivo de la baja, p. ej. "Error en el RUC del cliente".'),
@@ -232,7 +287,7 @@ const ubigeoInput = {
   limit: z.number().int().min(1).max(20).optional().describe('Máximo de resultados, de 1 a 20; por defecto 10.'),
 };
 
-/** Registra las 11 herramientas en el servidor MCP. Las consultas (RUC, tipo de cambio, ubigeo) son de solo lectura: no piden confirmar. */
+/** Registra las 15 herramientas en el servidor MCP. Las consultas (RUC, tipo de cambio, ubigeo) son de solo lectura: no piden confirmar. */
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   const h = createHandlers(ctx);
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
@@ -294,6 +349,40 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     'consultar_guia',
     { title: 'Consultar guía de remisión', description: 'Devuelve el estado actual de una guía de remisión por su id.', inputSchema: idInput, annotations: readOnly },
     h.consultar_guia,
+  );
+  server.registerTool(
+    'emitir_retencion',
+    {
+      title: 'Emitir comprobante de retención',
+      description:
+        'Emite un comprobante de retención (20) y devuelve su número, estado y montos: los calcula la API. ' +
+        `Requiere confirmar: true porque crea un documento fiscal que no se puede borrar (solo revertir). Muestra los datos al usuario y pide su aprobación antes de llamar. ${LIVE_WARNING} Guía: ${DOCS}/emitir/comprobante-de-retencion/`,
+      inputSchema: emitirRetencionInput,
+      annotations: write,
+    },
+    h.emitir_retencion,
+  );
+  server.registerTool(
+    'consultar_retencion',
+    { title: 'Consultar comprobante de retención', description: 'Devuelve el estado actual de un comprobante de retención (y de su reversión, si se pidió) por su id.', inputSchema: idInput, annotations: readOnly },
+    h.consultar_retencion,
+  );
+  server.registerTool(
+    'emitir_percepcion',
+    {
+      title: 'Emitir comprobante de percepción',
+      description:
+        'Emite un comprobante de percepción (40) y devuelve su número, estado y montos: los calcula la API. ' +
+        `Requiere confirmar: true porque crea un documento fiscal que no se puede borrar (solo revertir). Muestra los datos al usuario y pide su aprobación antes de llamar. ${LIVE_WARNING} Guía: ${DOCS}/emitir/comprobante-de-percepcion/`,
+      inputSchema: emitirPercepcionInput,
+      annotations: write,
+    },
+    h.emitir_percepcion,
+  );
+  server.registerTool(
+    'consultar_percepcion',
+    { title: 'Consultar comprobante de percepción', description: 'Devuelve el estado actual de un comprobante de percepción (y de su reversión, si se pidió) por su id.', inputSchema: idInput, annotations: readOnly },
+    h.consultar_percepcion,
   );
   server.registerTool(
     'listar_series',

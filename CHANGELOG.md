@@ -6,6 +6,7 @@ Todos los cambios relevantes de este paquete se documentan aquí. El formato sig
 
 ### Añadido
 
+- Herramientas `emitir_retencion`, `consultar_retencion`, `emitir_percepcion` y `consultar_percepcion`, con `confirmar: true` e `idempotencyKey` para emitir. La reversión no tiene herramienta: se pide con la API o un SDK.
 - Herramientas de solo lectura `consultar_ruc`, `tipo_de_cambio` y `buscar_ubigeo` (consultas del SDK `lookups`), sin `confirmar`.
 - `customer.email` (opcional) en `emitir_comprobante`: cuando SUNAT acepta el comprobante, Tikkedo le envía al cliente el PDF y el XML firmado.
 - Modo remoto `tikkedo-mcp --http` con el transporte Streamable HTTP de MCP en `POST /mcp` y health check en `GET /health`. La llave llega en `Authorization: Bearer` en cada petición (sin ella, `401`) y no se guarda ni se registra; cada petición usa solo su propia llave.

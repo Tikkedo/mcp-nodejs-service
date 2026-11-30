@@ -1,12 +1,12 @@
 // Esquemas zod de entrada de las herramientas. Reflejan la especificación OpenAPI de la API v1;
 // las aserciones de tipo al final del archivo fallan en `tsc` si se apartan de los tipos del SDK.
-import type { DespatchCreateParams, DocumentCreateParams, DocumentListParams } from '@tikkedo/node';
+import type { DespatchCreateParams, DocumentCreateParams, DocumentListParams, PerceptionCreateParams, RetentionCreateParams } from '@tikkedo/node';
 import { z } from 'zod';
 
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'formato AAAA-MM-DD');
 const amount = z.union([z.number().min(0), z.string().regex(/^\d{1,12}(\.\d{1,10})?$/)]);
-const positive = (decimals: number) =>
-  z.union([z.number().gt(0), z.string().regex(new RegExp(`^\\d{1,12}(\\.\\d{1,${decimals}})?$`))]);
+const positive = (decimals: number, integers = 12) =>
+  z.union([z.number().gt(0), z.string().regex(new RegExp(`^\\d{1,${integers}}(\\.\\d{1,${decimals}})?$`))]);
 const ruc = z.string().regex(/^\d{11}$/, '11 dígitos');
 const identityType = z.enum(['0', '1', '4', '6', '7']).describe('Catálogo 06: 0 sin documento, 1 DNI, 4 carné de extranjería, 6 RUC, 7 pasaporte.');
 const uuid = z.string().uuid();
@@ -129,6 +129,54 @@ export const despatchBody = {
     .max(500),
 };
 
+/** Línea de una retención o percepción; `types` son los tipos de comprobante relacionado que admite la API. */
+const agentItem = <T extends '01' | '03' | '07' | '08'>(types: readonly [T, ...T[]], noun: string) =>
+  z.strictObject({
+    documentType: z.enum(types).describe('Catálogo 01: 01 factura, 03 boleta (solo percepción), 07 nota de crédito, 08 nota de débito.'),
+    number: z.string().regex(/^[A-Za-z0-9]{4}-(?!0+$)\d{1,8}$/).describe('Comprobante relacionado, p. ej. F001-128.'),
+    issueDate: isoDate,
+    total: positive(2).describe('Importe total del comprobante relacionado, en su moneda.'),
+    currency: z.enum(['PEN', 'USD', 'EUR']).optional().describe('Por defecto PEN.'),
+    payment: z
+      .strictObject({ number: z.number().int().min(1).max(999_999_999).optional(), amount: positive(2), date: isoDate })
+      .optional()
+      .describe(`El ${noun}, sin el monto retenido o percibido. Obligatorio salvo en 07, que va sin ${noun}.`),
+    exchangeRate: z.strictObject({ rate: positive(6, 4), date: isoDate }).optional().describe('Obligatorio si la moneda no es PEN; no va en soles ni en 07.'),
+  });
+const agentBody = {
+  issuerRuc: ruc.optional().describe('RUC emisor. Obligatorio si la cuenta tiene varias empresas.'),
+  issueDate: isoDate.optional().describe('Fecha de emisión; por defecto, hoy en Lima.'),
+  note: z.string().min(1).max(250).optional(),
+};
+
+/** Cuerpo de POST /v1/retentions. Los montos los calcula la API. */
+export const retentionBody = {
+  ...agentBody,
+  series: z.string().regex(/^[Rr][A-Za-z0-9]{3}$/).describe('Empieza con R (p. ej. R001).'),
+  regime: z.enum(['01']).optional().describe('Catálogo 23: 01, tasa 3 % (por defecto).'),
+  supplier: z.object({
+    documentType: z.enum(['6']).describe('Siempre 6 (RUC).'),
+    documentNumber: z.string().regex(/^(10|15|16|17|20)\d{9}$/),
+    name: z.string().min(1).max(500),
+    address: z.string().max(500).optional(),
+  }),
+  items: z.array(agentItem(['01', '07', '08'], 'pago')).min(1).max(500),
+};
+
+/** Cuerpo de POST /v1/perceptions. Los montos los calcula la API. */
+export const perceptionBody = {
+  ...agentBody,
+  series: z.string().regex(/^[Pp][A-Za-z0-9]{3}$/).describe('Empieza con P (p. ej. P001).'),
+  regime: z.enum(['01', '02', '03']).optional().describe('Catálogo 22: 01 venta interna 2 % (por defecto), 02 combustible 1 %, 03 tasa especial 0.5 %.'),
+  customer: z.object({
+    documentType: identityType,
+    documentNumber: z.string().regex(/^[A-Za-z0-9]{1,15}$/),
+    name: z.string().min(1).max(500),
+    address: z.string().max(500).optional(),
+  }),
+  items: z.array(agentItem(['01', '03', '07', '08'], 'cobro')).min(1).max(500),
+};
+
 export const listDocumentsInput = {
   limit: z.number().int().min(1).max(50).optional().describe('Entre 1 y 50; por defecto 10.'),
   startingAfter: uuid.optional().describe('nextCursor de la respuesta anterior, para la página siguiente.'),
@@ -146,7 +194,11 @@ export const listDocumentsInput = {
 type Shape<T extends z.ZodRawShape> = z.infer<z.ZodObject<T>>;
 const _doc: (x: Shape<typeof documentBody>) => DocumentCreateParams = (x) => x;
 const _despatch: (x: Shape<typeof despatchBody>) => DespatchCreateParams = (x) => x;
+const _retention: (x: Shape<typeof retentionBody>) => RetentionCreateParams = (x) => x;
+const _perception: (x: Shape<typeof perceptionBody>) => PerceptionCreateParams = (x) => x;
 const _list: (x: Shape<typeof listDocumentsInput>) => DocumentListParams = (x) => x;
 void _doc;
 void _despatch;
+void _retention;
+void _perception;
 void _list;
