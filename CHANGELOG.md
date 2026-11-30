@@ -11,10 +11,11 @@ Todos los cambios relevantes de este paquete se documentan aquí. El formato sig
 
 ### Añadido
 
+- Herramienta `cancelar_reversion`: cancela la reversión de una retención o percepción que aún no se envió a SUNAT. Exige `confirmar: true` y respeta el candado de producción.
 - `emitir_comprobante` acepta descuento por línea, `discount`, `consumptionCharge` y `reference.lines`; el titular de la respuesta explica los descuentos y el recargo.
 - `emitir_comprobante` acepta `simulate` con llaves `tk_test_`; con `tk_live_` se niega sin llamar a la API, también con el permiso de producción.
 - `consultar_comprobante` devuelve las líneas numeradas; `listar_series`, el tipo de comprobante y el establecimiento.
-- Herramientas `emitir_retencion`, `consultar_retencion`, `emitir_percepcion` y `consultar_percepcion`, con `confirmar: true` e `idempotencyKey` para emitir. La reversión no tiene herramienta: se pide con la API o un SDK.
+- Herramientas `emitir_retencion`, `consultar_retencion`, `emitir_percepcion` y `consultar_percepcion`, con `confirmar: true` e `idempotencyKey` para emitir. Pedir la reversión no tiene herramienta: se hace con la API o un SDK.
 - Herramientas de solo lectura `consultar_ruc`, `tipo_de_cambio` y `buscar_ubigeo` (consultas del SDK `lookups`), sin `confirmar`.
 - `customer.email` (opcional) en `emitir_comprobante`: cuando SUNAT acepta el comprobante, Tikkedo le envía al cliente el PDF y el XML firmado.
 - Modo remoto `tikkedo-mcp --http` con el transporte Streamable HTTP de MCP en `POST /mcp` y health check en `GET /health`. La llave llega en `Authorization: Bearer` en cada petición (sin ella, `401`) y no se guarda ni se registra; cada petición usa solo su propia llave.

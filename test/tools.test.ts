@@ -29,13 +29,13 @@ let session: Awaited<ReturnType<typeof connect>>;
 afterEach(() => session?.close());
 
 describe('herramientas', () => {
-  it('expone las 15 herramientas con descripciones en español y avisos de seguridad', async () => {
+  it('expone las 16 herramientas con descripciones en español y avisos de seguridad', async () => {
     session = await connect({});
     const { tools } = await session.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['anular_comprobante', 'buscar_ubigeo', 'consultar_comprobante', 'consultar_guia', 'consultar_percepcion', 'consultar_retencion', 'consultar_ruc', 'emitir_comprobante', 'emitir_guia_remision', 'emitir_percepcion', 'emitir_retencion', 'estado_sunat', 'listar_comprobantes', 'listar_series', 'tipo_de_cambio'].sort(),
+      ['anular_comprobante', 'buscar_ubigeo', 'cancelar_reversion', 'consultar_comprobante', 'consultar_guia', 'consultar_percepcion', 'consultar_retencion', 'consultar_ruc', 'emitir_comprobante', 'emitir_guia_remision', 'emitir_percepcion', 'emitir_retencion', 'estado_sunat', 'listar_comprobantes', 'listar_series', 'tipo_de_cambio'].sort(),
     );
-    for (const name of ['emitir_comprobante', 'emitir_guia_remision', 'emitir_retencion', 'emitir_percepcion', 'anular_comprobante']) {
+    for (const name of ['emitir_comprobante', 'emitir_guia_remision', 'emitir_retencion', 'emitir_percepcion', 'anular_comprobante', 'cancelar_reversion']) {
       const tool = tools.find((t) => t.name === name)!;
       expect(tool.description).toMatch(/confirmar: true/);
       expect(tool.description).toMatch(/tk_live_/);
@@ -96,6 +96,21 @@ describe('herramientas', () => {
     const typo = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, discount: { porcentaje: 5 }, idempotencyKey: 'p-2', confirmar: true } });
     expect(typo.isError).toBe(true);
     expect(session.calls).toHaveLength(2);
+  });
+
+  it.each([['retencion', 'retentions', 'retention', 'R001-1'], ['percepcion', 'perceptions', 'perception', 'P001-1']])('cancelar_reversion de una %s: exige confirmar, llama a su recurso y explica el 409', async (tipo, path, object, number) => {
+    const agent = { ...document(), object, number, supplier: { documentNumber: '20123456789', name: 'X' }, customer: { documentNumber: '20123456789', name: 'X' }, regime: { code: '01', rate: '3.00' }, totals: {}, void: null };
+    session = await connect({ [`POST /v1/${path}/${DOC_ID}/void/cancel`]: () => json(200, agent) });
+    const call = (confirmar: boolean) => session.client.callTool({ name: 'cancelar_reversion', arguments: { tipo, id: DOC_ID, confirmar } });
+    expect((await call(false)).isError).toBe(true);
+    expect(session.calls).toHaveLength(0);
+    expect(text(await call(true))).toMatch(new RegExp(`^Reversión cancelada: ${number} sigue vigente`));
+    expect(session.calls).toHaveLength(1);
+    await session.close();
+    session = await connect({ [`POST /v1/${path}/${DOC_ID}/void/cancel`]: () => json(409, { error: 'VOID_ALREADY_SENT', message: 'La reversión ya se envió a SUNAT: no se puede cancelar' }) });
+    const sent = await call(true);
+    expect(sent.isError).toBe(true);
+    expect(text(sent)).toContain('Error 409 VOID_ALREADY_SENT');
   });
 
   it('un comprobante sin ajustes ni simulación mantiene el titular de siempre, y uno solo con descuento no menciona el recargo', async () => {

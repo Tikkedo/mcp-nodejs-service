@@ -18,7 +18,7 @@ describe('candado de producción', () => {
     // Las que escriben se leen del registro: una herramienta nueva sin candado hace fallar este test.
     const names: string[] = [];
     registerTools({ registerTool: (name: string, def: { annotations?: { readOnlyHint?: boolean } }) => { if (!def.annotations?.readOnlyHint) names.push(name); } } as never, ctx);
-    expect(names).toHaveLength(5);
+    expect(names).toHaveLength(6);
     const handlers = createHandlers(ctx) as unknown as Record<string, (args: object) => Promise<unknown>>;
     for (const name of names) expect(text(await handlers[name]!({ confirmar: true })), name).toMatch(LOCKED);
     expect(calls).toHaveLength(0);

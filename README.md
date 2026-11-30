@@ -168,6 +168,7 @@ La imagen escucha en `0.0.0.0:8094`. Al exponerla en internet, sírvela detrás 
 | `consultar_retencion` | Estado actual de una retención por su `id`. | — |
 | `emitir_percepcion` | Emite un comprobante de percepción (40). | `confirmar: true` e `idempotencyKey` |
 | `consultar_percepcion` | Estado actual de una percepción por su `id`. | — |
+| `cancelar_reversion` | Cancela la reversión de una retención o percepción que aún no se envió a SUNAT. | `confirmar: true` |
 | `listar_series` | Series de un RUC con el último número, el siguiente, el tipo y el establecimiento. | — |
 | `estado_sunat` | Estado de los servicios de SUNAT y de la API, con incidentes abiertos. | — |
 | `consultar_ruc` | Razón social, estado, condición y domicilio de un RUC (padrón de SUNAT). | — |

@@ -265,6 +265,14 @@ export function createHandlers(ctx: ToolContext) {
         return ok(headline(AGENT_TYPES.perception, d.number, d.status), summarizeAgentDocument(ctx, d));
       }),
 
+    cancelar_reversion: ({ tipo, id, confirmar: confirmed }: { tipo: 'retencion' | 'percepcion'; id: string; confirmar: boolean }) =>
+      run(async () => {
+        const blocked = writeBlocked(ctx, confirmed);
+        if (blocked) return blocked;
+        const d = tipo === 'retencion' ? await tikkedo.retentions.cancelVoid(id) : await tikkedo.perceptions.cancelVoid(id);
+        return ok(`Reversión cancelada: ${d.number} sigue vigente y no se envió nada a SUNAT. Se puede volver a pedir.`, summarizeAgentDocument(ctx, d));
+      }),
+
     listar_series: ({ issuerRuc }: { issuerRuc: string }) =>
       run(async () => {
         const { data } = await tikkedo.series.list({ issuerRuc });
@@ -319,6 +327,7 @@ const anularInput = {
   reason: z.string().trim().min(3).max(100).describe('Motivo de la baja, p. ej. "Error en el RUC del cliente".'),
   confirmar,
 };
+const cancelarReversionInput = { tipo: z.enum(['retencion', 'percepcion']).describe('Comprobante cuya reversión se cancela.'), ...idInput, confirmar };
 const seriesInput = { issuerRuc: z.string().regex(/^\d{11}$/).describe('RUC emisor, 11 dígitos.') };
 const rucInput = { ruc: z.string().regex(/^\d{11}$/).describe('RUC de 11 dígitos, con dígito verificador válido.') };
 const exchangeRateInput = { date: isoDate.optional().describe('Fecha AAAA-MM-DD; por defecto, hoy en Lima.') };
@@ -327,7 +336,7 @@ const ubigeoInput = {
   limit: z.number().int().min(1).max(20).optional().describe('Máximo de resultados, de 1 a 20; por defecto 10.'),
 };
 
-/** Registra las 15 herramientas en el servidor MCP. Las consultas (RUC, tipo de cambio, ubigeo) son de solo lectura: no piden confirmar. */
+/** Registra las 16 herramientas en el servidor MCP. Las consultas (RUC, tipo de cambio, ubigeo) son de solo lectura: no piden confirmar. */
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   const h = createHandlers(ctx);
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
@@ -424,6 +433,18 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     'consultar_percepcion',
     { title: 'Consultar comprobante de percepción', description: 'Devuelve el estado actual de un comprobante de percepción (y de su reversión, si se pidió) por su id.', inputSchema: idInput, annotations: readOnly },
     h.consultar_percepcion,
+  );
+  server.registerTool(
+    'cancelar_reversion',
+    {
+      title: 'Cancelar reversión',
+      description:
+        'Cancela el pedido de reversión de una retención o percepción que aún no se envió a SUNAT (void.status requested, esté por enviar o retenida). ' +
+        `Si ya se envió no se puede: VOID_ALREADY_SENT. Requiere confirmar: true porque el comprobante vuelve a quedar vigente. Muéstralo al usuario y pide su aprobación antes de llamar. ${LIVE_WARNING}`,
+      inputSchema: cancelarReversionInput,
+      annotations: { ...write, idempotentHint: false },
+    },
+    h.cancelar_reversion,
   );
   server.registerTool(
     'listar_series',

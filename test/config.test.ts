@@ -40,14 +40,14 @@ describe('loadConfig', () => {
 });
 
 describe('cli', () => {
-  it('sin llave lista las 15 herramientas, pero ninguna llama a la API', async () => {
+  it('sin llave lista las 16 herramientas, pero ninguna llama a la API', async () => {
     const hits: string[] = [];
     const api = createHttp((req, res) => { hits.push(req.url ?? ''); res.end('{}'); }).listen(0, '127.0.0.1');
     await once(api, 'listening');
     const baseUrl = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
     const client = new Client({ name: 'test', version: '0.0.0' });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: tsx, env: { PATH: process.env.PATH ?? '', TIKKEDO_BASE_URL: baseUrl }, stderr: 'pipe' }));
-    expect((await client.listTools()).tools).toHaveLength(15);
+    expect((await client.listTools()).tools).toHaveLength(16);
     for (const [name, args] of [['consultar_ruc', { ruc: '20100047218' }], ['estado_sunat', {}], ['anular_comprobante', { id: '00000000-0000-4000-8000-000000000000', reason: 'Error', confirmar: true }]] as const) {
       const result = await client.callTool({ name, arguments: args });
       expect(result.isError, name).toBe(true);
@@ -70,7 +70,7 @@ describe('cli', () => {
     const client = new Client({ name: 'test', version: '0.0.0' });
     await client.connect(transport);
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(15);
+    expect(tools).toHaveLength(16);
     await client.close();
     expect(stderr).toMatch(/tikkedo-mcp listo \(sandbox/);
     expect(stderr).not.toContain('supersecreta');
