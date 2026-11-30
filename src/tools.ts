@@ -20,6 +20,8 @@ export interface ToolContext {
   writesAllowed: boolean;
   /** `true` si no hay llave: toda herramienta responde que falta, sin llamar a la API. */
   missingKey?: boolean;
+  /** `true` con una llave `tk_live_`: `simulate` se niega sin llamar a la API. */
+  live?: boolean;
 }
 
 const DOCUMENT_TYPES: Record<string, string> = { '01': 'Factura', '03': 'Boleta', '07': 'Nota de crédito', '08': 'Nota de débito' };
@@ -59,6 +61,7 @@ export function summarizeDocument(ctx: ToolContext, d: Document) {
     numero: d.number,
     estado: d.status,
     ambiente: d.environment,
+    ...(d.simulation ? { simulacion: d.simulation } : {}),
     emisorRuc: d.issuer.ruc,
     fechaEmision: d.issueDate,
     moneda: d.currency,
@@ -132,6 +135,17 @@ function headline(kind: string, number: string, status: string): string {
   return `${kind} ${number}: ${status}.${next}`;
 }
 
+/** Titular de un comprobante. Explica lo que el total por sí solo no dice: si es simulado, sus descuentos y su recargo. */
+function documentHeadline(d: Document): string {
+  const { discount, charge } = d.totals;
+  return [
+    headline(DOCUMENT_TYPES[d.documentType] ?? 'Comprobante', d.number, d.status),
+    d.simulation ? ' SIMULADO: no se envió a SUNAT.' : '',
+    discount ? ` Descuentos por ${d.currency} ${discount.toFixed(2)} sin IGV, ya restados de las bases.` : '',
+    charge ? ` Incluye recargo al consumo de ${d.currency} ${charge.toFixed(2)}, que no lleva IGV.` : '',
+  ].join('');
+}
+
 const confirmationError = () => fail(`Operación no realizada: falta confirmar: true. ${CONFIRM_WHY}`);
 
 /** Motivo para no emitir ni anular, o null si se puede. El permiso va primero: `confirmar` lo escribe el modelo, el permiso no. */
@@ -165,14 +179,17 @@ export function createHandlers(ctx: ToolContext) {
         const { confirmar: confirmed, idempotencyKey: key, ...body } = args;
         const blocked = writeBlocked(ctx, confirmed);
         if (blocked) return blocked;
+        if (ctx.live && body.simulate) return fail('Operación no realizada: simulate solo existe en sandbox, con una llave tk_test_. No se emitió nada.');
         const d = await tikkedo.documents.create(body, { idempotencyKey: key });
-        return ok(headline(DOCUMENT_TYPES[d.documentType] ?? 'Comprobante', d.number, d.status), summarizeDocument(ctx, d));
+        return ok(documentHeadline(d), summarizeDocument(ctx, d));
       }),
 
     consultar_comprobante: ({ id }: { id: string }) =>
       run(async () => {
         const d = await tikkedo.documents.retrieve(id);
-        return ok(headline(DOCUMENT_TYPES[d.documentType] ?? 'Comprobante', d.number, d.status), summarizeDocument(ctx, d));
+        // Las líneas hacen falta para una nota por líneas (reference.lines): solo lo que la identifica.
+        const lineas = d.items?.map((i) => ({ linea: i.line, descripcion: i.description, cantidad: i.quantity, ...(i.discount ? { descuentoSinIgv: i.discount } : {}) }));
+        return ok(documentHeadline(d), { ...summarizeDocument(ctx, d), ...(lineas ? { lineas } : {}) });
       }),
 
     listar_comprobantes: (args: z.infer<z.ZodObject<typeof listDocumentsInput>>) =>
@@ -251,7 +268,7 @@ export function createHandlers(ctx: ToolContext) {
     listar_series: ({ issuerRuc }: { issuerRuc: string }) =>
       run(async () => {
         const { data } = await tikkedo.series.list({ issuerRuc });
-        const series = data.map((s) => ({ serie: s.series, ultimoNumero: s.lastNumber, siguiente: s.lastNumber + 1 }));
+        const series = data.map((s) => ({ serie: s.series, ultimoNumero: s.lastNumber, siguiente: s.lastNumber + 1, ...(s.documentType ? { tipo: s.documentType } : {}), ...(s.establishmentCode ? { establecimiento: s.establishmentCode } : {}) }));
         return ok(`${series.length} series para el RUC ${issuerRuc}.`, { series });
       }),
 
@@ -323,6 +340,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       title: 'Emitir comprobante',
       description:
         'Emite una factura (01), boleta (03), nota de crédito (07) o nota de débito (08) en SUNAT y devuelve su número y estado. ' +
+        'Acepta descuento por línea, descuento sobre toda la venta y recargo al consumo: muéstralos al usuario, y si el descuento es con o sin IGV, antes de confirmar. ' +
         `${CONFIRM_WHY} ${LIVE_WARNING} Usa los catálogos tikkedo://catalogos/* para los códigos. Guía: ${DOCS}/emitir/factura/`,
       inputSchema: emitirComprobanteInput,
       annotations: write,
@@ -331,7 +349,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   );
   server.registerTool(
     'consultar_comprobante',
-    { title: 'Consultar comprobante', description: 'Devuelve el estado actual de un comprobante (y de su baja, si se pidió) por su id.', inputSchema: idInput, annotations: readOnly },
+    { title: 'Consultar comprobante', description: 'Devuelve el estado actual de un comprobante (y de su baja, si se pidió) por su id, con sus líneas numeradas para una nota de crédito por líneas.', inputSchema: idInput, annotations: readOnly },
     h.consultar_comprobante,
   );
   server.registerTool(
@@ -409,7 +427,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   );
   server.registerTool(
     'listar_series',
-    { title: 'Listar series', description: 'Series usadas por un RUC en el ambiente de la llave, con el último número asignado y el siguiente.', inputSchema: seriesInput, annotations: readOnly },
+    { title: 'Listar series', description: 'Series usadas por un RUC en el ambiente de la llave, con el último número asignado, el siguiente y, si se conocen, el tipo de comprobante y el establecimiento.', inputSchema: seriesInput, annotations: readOnly },
     h.listar_series,
   );
   server.registerTool(

@@ -7,6 +7,12 @@ export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'formato AAAA-MM-
 const amount = z.union([z.number().min(0), z.string().regex(/^\d{1,12}(\.\d{1,10})?$/)]);
 const positive = (decimals: number, integers = 12) =>
   z.union([z.number().gt(0), z.string().regex(new RegExp(`^\\d{1,${integers}}(\\.\\d{1,${decimals}})?$`))]);
+const adjustment = z
+  .strictObject({
+    amount: positive(2).optional(),
+    percent: z.union([z.number().gt(0).lt(100), z.string().regex(/^\d{1,2}(\.\d{1,4})?$/)]).optional(),
+  })
+  .describe('amount (monto) o percent (porcentaje), uno de los dos.');
 const ruc = z.string().regex(/^\d{11}$/, '11 dígitos');
 const identityType = z.enum(['0', '1', '4', '6', '7']).describe('Catálogo 06: 0 sin documento, 1 DNI, 4 carné de extranjería, 6 RUC, 7 pasaporte.');
 const uuid = z.string().uuid();
@@ -44,10 +50,15 @@ export const documentBody = {
         unitValue: amount.optional().describe('Valor unitario sin IGV.'),
         taxCode: z.enum(['10', '20', '30']).optional().describe('Catálogo 07: 10 gravado (por defecto), 20 exonerado, 30 inafecto.'),
         unitCode: z.string().regex(/^[A-Z0-9]{1,3}$/).optional().describe('Catálogo 03; por defecto NIU.'),
+        discount: adjustment.optional().describe('Descuento de toda la línea, no por unidad: amount o percent. amount va con IGV con unitPrice y sin IGV con unitValue.'),
       }),
     )
     .min(1)
-    .max(500),
+    .max(500)
+    .optional()
+    .describe('Obligatorio, salvo en una nota de crédito con reference.lines.'),
+  discount: adjustment.optional().describe('Descuento sobre toda la venta, después de los de línea: amount o percent. amount va con IGV si los ítems llevan unitPrice y sin IGV si llevan unitValue; si se mezclan, solo percent.'),
+  consumptionCharge: adjustment.optional().describe('Recargo al consumo de restaurantes y hoteles: amount o percent (del valor de venta sin IGV). No lleva IGV. Máximo legal 13 %. Solo si el usuario lo pide.'),
   payment: z
     .object({
       type: z.enum(['cash', 'credit']),
@@ -61,10 +72,15 @@ export const documentBody = {
       documentType: z.enum(['01', '03']),
       number: z.string().regex(/^[FB][A-Z0-9]{3}-\d{1,8}$/).describe('Comprobante modificado, p. ej. F001-128.'),
       issueDate: isoDate.optional(),
+      lines: z
+        .union([z.literal('all'), z.array(z.strictObject({ line: z.number().int().min(1), quantity: amount })).min(1).max(500)])
+        .optional()
+        .describe('Solo notas de crédito de un comprobante emitido con Tikkedo: all (todo) o las líneas y cantidades que se devuelven (los números de línea están en consultar_comprobante). Toma sus descuentos y recargo; no envíes items, discount ni consumptionCharge.'),
     })
     .optional()
     .describe('Obligatorio en notas (07 y 08).'),
   reasonCode: z.string().regex(/^\d{2}$/).optional().describe('Obligatorio en notas. Catálogo 09 (crédito) o 10 (débito).'),
+  simulate: z.enum(['rejected', 'outage', 'observed']).optional().describe('Solo con llave tk_test_: simula un rechazo, una caída o una observación de SUNAT, sin enviarle nada. Con tk_live_ se niega.'),
 };
 
 const despatchParty = z.object({ documentType: identityType, documentNumber: z.string().min(1).max(15), name: z.string().min(1).max(500) });

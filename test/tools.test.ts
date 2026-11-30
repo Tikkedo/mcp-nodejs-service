@@ -82,6 +82,57 @@ describe('herramientas', () => {
     expect(session.calls).toHaveLength(0);
   });
 
+  it('emitir_comprobante: descuentos, recargo y reference.lines llegan tal cual y el titular los explica', async () => {
+    const totals = { taxed: 256.5, exonerated: 47.5, unaffected: 0, igv: 46.17, discount: 46, charge: 30.4, total: 380.57 };
+    session = await connect({ 'POST /v1/documents': () => json(201, document({ totals })) });
+    const body = { ...factura, items: [{ ...factura.items[0], discount: { percent: 10 } }], discount: { amount: '20.00' }, consumptionCharge: { percent: 10 } };
+    const r = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...body, idempotencyKey: 'p-1', confirmar: true } });
+    expect(text(r).split('\n')[0]).toBe('Factura F001-1: accepted. Descuentos por PEN 46.00 sin IGV, ya restados de las bases. Incluye recargo al consumo de PEN 30.40, que no lleva IGV.');
+    expect(session.calls[0]!.body).toEqual(body);
+    const { items: _items, ...header } = factura;
+    const note = { ...header, documentType: '07', series: 'FC01', reasonCode: '07', reference: { documentType: '01', number: 'F001-1', lines: [{ line: 1, quantity: 1 }] } };
+    await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...note, idempotencyKey: 'n-1', confirmar: true } });
+    expect(session.calls[1]!.body).toEqual(note);
+    const typo = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, discount: { porcentaje: 5 }, idempotencyKey: 'p-2', confirmar: true } });
+    expect(typo.isError).toBe(true);
+    expect(session.calls).toHaveLength(2);
+  });
+
+  it('un comprobante sin ajustes ni simulación mantiene el titular de siempre, y uno solo con descuento no menciona el recargo', async () => {
+    session = await connect({ 'POST /v1/documents': () => json(201, document()) });
+    const r = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, idempotencyKey: 'p-1', confirmar: true } });
+    expect(text(r).split('\n')[0]).toBe('Factura F001-1: accepted.');
+    await session.close();
+    session = await connect({ 'POST /v1/documents': () => json(201, document({ totals: { taxed: 90, exonerated: 0, unaffected: 0, igv: 16.2, discount: 10, charge: 0, total: 106.2 } })) });
+    const d = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, idempotencyKey: 'p-2', confirmar: true } });
+    expect(text(d).split('\n')[0]).toBe('Factura F001-1: accepted. Descuentos por PEN 10.00 sin IGV, ya restados de las bases.');
+  });
+
+  it('simulate: solo con tk_test_; con tk_live_ se niega sin llamar a la API, aun con el permiso de producción', async () => {
+    const args = { ...factura, simulate: 'rejected', idempotencyKey: 's-1', confirmar: true };
+    session = await connect({ 'POST /v1/documents': () => json(201, document({ status: 'rejected', simulation: 'rejected' })) });
+    const ok = text(await session.client.callTool({ name: 'emitir_comprobante', arguments: args }));
+    expect(ok).toContain('SIMULADO: no se envió a SUNAT.');
+    expect(session.calls[0]!.body).toMatchObject({ simulate: 'rejected' });
+    await session.close();
+    session = await connect({ 'POST /v1/documents': () => json(201, document()) }, 'tk_live_abc', true);
+    const live = await session.client.callTool({ name: 'emitir_comprobante', arguments: args });
+    expect(live.isError).toBe(true);
+    expect(text(live)).toMatch(/simulate solo existe en sandbox/);
+    expect(session.calls).toHaveLength(0);
+  });
+
+  it('consultar_comprobante devuelve las líneas numeradas; listar_series, tipo y establecimiento', async () => {
+    const items = [{ line: 1, description: 'Menú', quantity: '3', unitCode: 'NIU', unitValue: '100', taxCode: '10', discount: '30.00' }];
+    session = await connect({
+      [`GET /v1/documents/${DOC_ID}`]: () => json(200, document({ items })),
+      'GET /v1/series': () => json(200, { data: [{ series: 'F001', lastNumber: 7, documentType: '01', establishmentCode: '0001' }] }),
+    });
+    const data = (r: unknown) => JSON.parse(text(r).slice(text(r).indexOf('{')));
+    expect(data(await session.client.callTool({ name: 'consultar_comprobante', arguments: { id: DOC_ID } })).lineas).toEqual([{ linea: 1, descripcion: 'Menú', cantidad: '3', descuentoSinIgv: '30.00' }]);
+    expect(data(await session.client.callTool({ name: 'listar_series', arguments: { issuerRuc: '20123456789' } })).series).toEqual([{ serie: 'F001', ultimoNumero: 7, siguiente: 8, tipo: '01', establecimiento: '0001' }]);
+  });
+
   it('emitir_comprobante envía el cuerpo sin los campos del MCP y la Idempotency-Key', async () => {
     session = await connect({ 'POST /v1/documents': () => json(201, document()) });
     const r = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...factura, idempotencyKey: 'pedido-1042', confirmar: true } });

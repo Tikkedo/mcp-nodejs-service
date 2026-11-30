@@ -62,7 +62,7 @@ export const document = (overrides: Record<string, unknown> = {}) => ({
   currency: 'PEN',
   customer: { documentNumber: '20123456789', name: 'Comercial Andina SAC' },
   igv: { regime: 'general', rate: '18.00' },
-  totals: { taxed: 100, exonerated: 0, unaffected: 0, igv: 18, total: 118 },
+  totals: { taxed: 100, exonerated: 0, unaffected: 0, igv: 18, discount: 0, charge: 0, total: 118 },
   amountInWords: 'CIENTO DIECIOCHO CON 00/100 SOLES',
   sunat: { endpoint: 'beta', code: '0', message: 'La Factura numero F001-1, ha sido aceptada', ruleFindings: [], validationErrors: [] },
   hash: 'abc=',

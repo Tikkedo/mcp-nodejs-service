@@ -158,8 +158,8 @@ La imagen escucha en `0.0.0.0:8094`. Al exponerla en internet, sírvela detrás 
 
 | Herramienta | Qué hace | Confirmación |
 |---|---|---|
-| `emitir_comprobante` | Emite una factura (01), boleta (03), nota de crédito (07) o nota de débito (08). | `confirmar: true` e `idempotencyKey` |
-| `consultar_comprobante` | Estado actual de un comprobante por su `id`. | — |
+| `emitir_comprobante` | Emite una factura (01), boleta (03), nota de crédito (07) o nota de débito (08), con descuentos, recargo al consumo o las líneas del comprobante que modifica la nota. `simulate`, solo con `tk_test_`. | `confirmar: true` e `idempotencyKey` |
+| `consultar_comprobante` | Estado actual de un comprobante por su `id`, con sus líneas. | — |
 | `listar_comprobantes` | Lista con filtros (estado, tipo, número, RUC, fechas); hasta 50 por página. | — |
 | `anular_comprobante` | Pide la baja ante SUNAT (hasta 7 días después de la emisión). | `confirmar: true` |
 | `emitir_guia_remision` | Emite una guía remitente (09) o transportista (31). | `confirmar: true` e `idempotencyKey` |
@@ -168,7 +168,7 @@ La imagen escucha en `0.0.0.0:8094`. Al exponerla en internet, sírvela detrás 
 | `consultar_retencion` | Estado actual de una retención por su `id`. | — |
 | `emitir_percepcion` | Emite un comprobante de percepción (40). | `confirmar: true` e `idempotencyKey` |
 | `consultar_percepcion` | Estado actual de una percepción por su `id`. | — |
-| `listar_series` | Series de un RUC con el último número y el siguiente. | — |
+| `listar_series` | Series de un RUC con el último número, el siguiente, el tipo y el establecimiento. | — |
 | `estado_sunat` | Estado de los servicios de SUNAT y de la API, con incidentes abiertos. | — |
 | `consultar_ruc` | Razón social, estado, condición y domicilio de un RUC (padrón de SUNAT). | — |
 | `tipo_de_cambio` | Tipo de cambio del dólar de SUNAT (compra y venta) en una fecha; por defecto, hoy. | — |
