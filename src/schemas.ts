@@ -48,7 +48,7 @@ export const documentBody = {
         quantity: amount,
         unitPrice: amount.optional().describe('Precio unitario con IGV. Envía unitPrice o unitValue, no ambos.'),
         unitValue: amount.optional().describe('Valor unitario sin IGV.'),
-        taxCode: z.enum(['10', '20', '30']).optional().describe('Catálogo 07: 10 gravado (por defecto), 20 exonerado, 30 inafecto.'),
+        taxCode: z.enum(['10', '20', '30', '11', '12', '13', '14', '15', '16', '21', '31', '32', '33', '34', '35', '36', '37']).optional().describe('Catálogo 07: 10 gravado (por defecto), 20 exonerado, 30 inafecto. Los demás son operaciones gratuitas, solo en facturas y sus notas: el precio es referencial y no se cobra. No elijas uno gratuito si el usuario no lo indica.'),
         unitCode: z.string().regex(/^[A-Z0-9]{1,3}$/).optional().describe('Catálogo 03; por defecto NIU.'),
         discount: adjustment.optional().describe('Descuento de toda la línea, no por unidad: amount o percent. amount va con IGV con unitPrice y sin IGV con unitValue.'),
       }),
@@ -59,6 +59,18 @@ export const documentBody = {
     .describe('Obligatorio, salvo en una nota de crédito con reference.lines.'),
   discount: adjustment.optional().describe('Descuento sobre toda la venta, después de los de línea: amount o percent. amount va con IGV si los ítems llevan unitPrice y sin IGV si llevan unitValue; si se mezclan, solo percent.'),
   consumptionCharge: adjustment.optional().describe('Recargo al consumo de restaurantes y hoteles: amount o percent (del valor de venta sin IGV). No lleva IGV. Máximo legal 13 %. Solo si el usuario lo pide.'),
+  detraction: z
+    .strictObject({
+      code: z.enum(['001', '002', '003', '005', '007', '008', '009', '010', '011', '012', '013', '014', '015', '016', '017', '019', '020', '021', '022', '023', '024', '025', '026', '030', '031', '032', '034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '047', '099']).describe('Catálogo 54.'),
+      percent: z.union([z.number().gt(0).max(100), z.string().regex(/^\d{1,3}(\.\d{1,5})?$/)]),
+      amountPen: positive(2).optional().describe('Monto en soles; sin él, percent del total.'),
+      exchangeRate: amount.optional().describe('Soles por unidad de la moneda. Solo si la factura no es en soles.'),
+      rounding: z.enum(['cents', 'integer']).optional(),
+      bankAccount: z.string().regex(/^(?=.*\d)[\d -]{1,100}$/).optional().describe('Cuenta del Banco de la Nación. Por defecto, la de la empresa.'),
+      paymentMeansCode: z.enum(['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '013', '101', '102', '103', '104', '105', '106', '107', '108', '999']).optional(),
+    })
+    .optional()
+    .describe('Solo facturas sujetas a detracción (SPOT). El código y el porcentaje los indica el usuario: no los deduzcas.'),
   payment: z
     .object({
       type: z.enum(['cash', 'credit']),

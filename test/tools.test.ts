@@ -85,7 +85,7 @@ describe('herramientas', () => {
   it('emitir_comprobante: descuentos, recargo y reference.lines llegan tal cual y el titular los explica', async () => {
     const totals = { taxed: 256.5, exonerated: 47.5, unaffected: 0, igv: 46.17, discount: 46, charge: 30.4, total: 380.57 };
     session = await connect({ 'POST /v1/documents': () => json(201, document({ totals })) });
-    const body = { ...factura, items: [{ ...factura.items[0], discount: { percent: 10 } }], discount: { amount: '20.00' }, consumptionCharge: { percent: 10 } };
+    const body = { ...factura, items: [{ ...factura.items[0], discount: { percent: 10 } }, { description: 'Polo', quantity: 2, unitPrice: 11.8, taxCode: '15' }], discount: { amount: '20.00' }, detraction: { code: '037', percent: 12 }, consumptionCharge: { percent: 10 } };
     const r = await session.client.callTool({ name: 'emitir_comprobante', arguments: { ...body, idempotencyKey: 'p-1', confirmar: true } });
     expect(text(r).split('\n')[0]).toBe('Factura F001-1: accepted. Descuentos por PEN 46.00 sin IGV, ya restados de las bases. Incluye recargo al consumo de PEN 30.40, que no lleva IGV.');
     expect(session.calls[0]!.body).toEqual(body);

@@ -11,6 +11,7 @@ Todos los cambios relevantes de este paquete se documentan aquí. El formato sig
 
 ### Añadido
 
+- `emitir_comprobante` acepta operaciones gratuitas y `detraction` (solo facturas).
 - Herramienta `cancelar_reversion`: cancela la reversión de una retención o percepción que aún no se envió a SUNAT. Exige `confirmar: true` y respeta el candado de producción.
 - `emitir_comprobante` acepta descuento por línea, `discount`, `consumptionCharge` y `reference.lines`; el titular de la respuesta explica los descuentos y el recargo.
 - `emitir_comprobante` acepta `simulate` con llaves `tk_test_`; con `tk_live_` se niega sin llamar a la API, también con el permiso de producción.
