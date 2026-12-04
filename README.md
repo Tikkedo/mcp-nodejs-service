@@ -96,7 +96,7 @@ tikkedo-mcp --http --host 0.0.0.0 --port 8094
 | `TIKKEDO_MCP_ALLOWED_ORIGINS` | No | Orígenes de navegador permitidos, por ejemplo `https://app.ejemplo.com`. Los clientes nativos no envían `Origin`. |
 | `PORT` | No | Puerto si no se pasa `--port` (por defecto `8094`). |
 
-> El despliegue público en `mcp.tikkedo.com` está pendiente. Mientras tanto, usa el modo local o levanta tu propia instancia.
+> El servidor remoto público ya está en línea (sandbox): `https://mcp.tikkedo.com/mcp`. También puedes usar el modo local o levantar tu propia instancia.
 
 ### Modo local por HTTP
 
@@ -125,7 +125,7 @@ O en `.mcp.json`:
 }
 ```
 
-Cuando el despliegue remoto esté disponible, la `url` será `https://mcp.tikkedo.com/mcp`.
+La `url` del despliegue remoto es `https://mcp.tikkedo.com/mcp`.
 
 ### Claude Desktop
 
