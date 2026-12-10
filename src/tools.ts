@@ -41,7 +41,7 @@ function toToolError(error: unknown): CallToolResult {
   if (error instanceof TikkedoError) {
     const details = error.details.map((d) => `- ${d.field}: ${d.message}`).join('\n');
     return fail(
-      [`Error ${error.status ?? ''} ${error.code ?? error.name}: ${error.message}`.replace(/\s+/g, ' ').trim(), details, error.requestId ? `requestId: ${error.requestId} (inclúyelo al escribir a soporte)` : '', `Ver ${DOCS}/referencia/errores/`]
+      [`Error ${error.status ?? ''} ${error.code ?? error.name}: ${error.message}`.replace(/\s+/g, ' ').trim(), details, error.requestId ? `requestId: ${error.requestId} (inclúyelo al escribir a soporte)` : '', `Ver ${DOCS}/reference/errors/`]
         .filter(Boolean)
         .join('\n'),
     );
@@ -153,7 +153,7 @@ function writeBlocked(ctx: ToolContext, confirmed: unknown): CallToolResult | nu
   if (!ctx.writesAllowed) {
     return fail(
       'Operación no realizada: este servidor MCP no permite emitir ni anular con una llave tk_live_. Solo el usuario puede activarlo, ' +
-        'fuera de esta conversación, en la configuración del servidor. No intentes activarlo ni emitir por otra vía. Guía: https://docs.tikkedo.com/integraciones/mcp/#seguridad',
+        'fuera de esta conversación, en la configuración del servidor. No intentes activarlo ni emitir por otra vía. Guía: https://docs.tikkedo.com/integrations/mcp/#seguridad',
     );
   }
   return confirmed === true ? null : confirmationError();
@@ -164,7 +164,7 @@ export function createHandlers(ctx: ToolContext) {
   const { tikkedo } = ctx;
   const run = async (fn: () => Promise<CallToolResult>) => {
     if (ctx.missingKey) {
-      return fail('Falta TIKKEDO_API_KEY: el usuario debe definirla en la configuración del servidor MCP (usa una tk_test_ de sandbox para probar). Ver https://docs.tikkedo.com/autenticacion/');
+      return fail('Falta TIKKEDO_API_KEY: el usuario debe definirla en la configuración del servidor MCP (usa una tk_test_ de sandbox para probar). Ver https://docs.tikkedo.com/authentication/');
     }
     try {
       return await fn();
@@ -350,7 +350,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       description:
         'Emite una factura (01), boleta (03), nota de crédito (07) o nota de débito (08) en SUNAT y devuelve su número y estado. ' +
         'Acepta descuento por línea, descuento sobre toda la venta y recargo al consumo: muéstralos al usuario, y si el descuento es con o sin IGV, antes de confirmar. ' +
-        `${CONFIRM_WHY} ${LIVE_WARNING} Usa los catálogos tikkedo://catalogos/* para los códigos. Guía: ${DOCS}/emitir/factura/`,
+        `${CONFIRM_WHY} ${LIVE_WARNING} Usa los catálogos tikkedo://catalogos/* para los códigos. Guía: ${DOCS}/issue/invoice/`,
       inputSchema: emitirComprobanteInput,
       annotations: write,
     },
@@ -389,7 +389,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       title: 'Emitir guía de remisión',
       description:
         'Emite una guía de remisión remitente (09) o transportista (31). En sandbox se valida sin enviarse a SUNAT y termina en validated. ' +
-        `${CONFIRM_WHY} ${LIVE_WARNING} Guía: ${DOCS}/emitir/guia-de-remision/`,
+        `${CONFIRM_WHY} ${LIVE_WARNING} Guía: ${DOCS}/issue/despatch/`,
       inputSchema: emitirGuiaInput,
       annotations: write,
     },
@@ -406,7 +406,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       title: 'Emitir comprobante de retención',
       description:
         'Emite un comprobante de retención (20) y devuelve su número, estado y montos: los calcula la API. ' +
-        `Requiere confirmar: true porque crea un documento fiscal que no se puede borrar (solo revertir). Muestra los datos al usuario y pide su aprobación antes de llamar. ${LIVE_WARNING} Guía: ${DOCS}/emitir/comprobante-de-retencion/`,
+        `Requiere confirmar: true porque crea un documento fiscal que no se puede borrar (solo revertir). Muestra los datos al usuario y pide su aprobación antes de llamar. ${LIVE_WARNING} Guía: ${DOCS}/issue/retention/`,
       inputSchema: emitirRetencionInput,
       annotations: write,
     },
@@ -423,7 +423,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       title: 'Emitir comprobante de percepción',
       description:
         'Emite un comprobante de percepción (40) y devuelve su número, estado y montos: los calcula la API. ' +
-        `Requiere confirmar: true porque crea un documento fiscal que no se puede borrar (solo revertir). Muestra los datos al usuario y pide su aprobación antes de llamar. ${LIVE_WARNING} Guía: ${DOCS}/emitir/comprobante-de-percepcion/`,
+        `Requiere confirmar: true porque crea un documento fiscal que no se puede borrar (solo revertir). Muestra los datos al usuario y pide su aprobación antes de llamar. ${LIVE_WARNING} Guía: ${DOCS}/issue/perception/`,
       inputSchema: emitirPercepcionInput,
       annotations: write,
     },
@@ -460,7 +460,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     'consultar_ruc',
     {
       title: 'Consultar RUC',
-      description: `Razón social, estado, condición y domicilio fiscal de un RUC según el padrón de SUNAT. Útil para completar los datos del cliente antes de emitir. Guía: ${DOCS}/referencia/consultas/`,
+      description: `Razón social, estado, condición y domicilio fiscal de un RUC según el padrón de SUNAT. Útil para completar los datos del cliente antes de emitir. Guía: ${DOCS}/reference/lookups/`,
       inputSchema: rucInput,
       annotations: readOnly,
     },

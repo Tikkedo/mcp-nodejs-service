@@ -28,7 +28,7 @@ const catalogs = readdirSync(dir)
   });
 
 const out = `// Generado por scripts/sync-catalogs.mjs desde la documentación. No editar a mano.
-/** Catálogo SUNAT tal como aparece en https://docs.tikkedo.com/catalogos/. */
+/** Catálogo SUNAT tal como aparece en https://docs.tikkedo.com/catalogs/. */
 export interface Catalog {
   slug: string;
   title: string;
