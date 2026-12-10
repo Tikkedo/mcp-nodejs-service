@@ -1,6 +1,6 @@
 {
   "name": "@tikkedo/mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Servidor MCP de Tikkedo: emite y consulta comprobantes electrónicos SUNAT (Perú) desde Claude, Cursor y otros clientes MCP.",
   "license": "MIT",
   "author": "Tikkedo",

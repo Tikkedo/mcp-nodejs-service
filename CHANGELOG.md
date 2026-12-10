@@ -2,7 +2,15 @@
 
 Todos los cambios relevantes de este paquete se documentan aquí. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado, [SemVer](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [0.1.1] - 2026-12-10
+
+### Añadido
+
+- `tikkedo-mcp --help` (`-h`) muestra las opciones y variables de entorno, y `--version` (`-v`) la versión. Una opción desconocida responde con un mensaje claro en lugar de un error de Node.
+
+## [0.1.0] - 2026-12-10
+
+Primera publicación en npm.
 
 ### Cambiado
 
@@ -24,7 +32,7 @@ Todos los cambios relevantes de este paquete se documentan aquí. El formato sig
 - Validación de `Origin` (`TIKKEDO_MCP_ALLOWED_ORIGINS`) y de `Host` en loopback, límite de 1 MiB al cuerpo y tiempos máximos por petición.
 - `Dockerfile` para el modo HTTP.
 
-## [0.1.0] - 2026-11-27
+## [0.1.0-interna] - 2026-11-27 (no publicada)
 
 ### Añadido
 
