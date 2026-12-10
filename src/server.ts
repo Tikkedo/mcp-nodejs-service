@@ -28,7 +28,7 @@ export function createServer(config: Config, tikkedo: Tikkedo = new Tikkedo({ ap
   for (const c of catalogs) {
     server.registerResource(
       c.slug,
-      `tikkedo://catalogos/${c.slug}`,
+      `tikkedo://catalogs/${c.slug}`,
       { title: c.title, description: c.description, mimeType: 'text/markdown' },
       (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: c.text }] }),
     );

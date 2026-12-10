@@ -298,8 +298,8 @@ describe('recursos', () => {
   it('publica los catálogos SUNAT', async () => {
     session = await connect({});
     const { resources } = await session.client.listResources();
-    expect(resources.map((r) => r.uri)).toContain('tikkedo://catalogos/afectacion-igv');
-    const read = await session.client.readResource({ uri: 'tikkedo://catalogos/afectacion-igv' });
+    expect(resources.map((r) => r.uri)).toContain('tikkedo://catalogs/igv-affectation');
+    const read = await session.client.readResource({ uri: 'tikkedo://catalogs/igv-affectation' });
     const content = read.contents[0] as { text: string; mimeType: string };
     expect(content.mimeType).toBe('text/markdown');
     expect(content.text).toMatch(/^# Afectación del IGV/);

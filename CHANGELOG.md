@@ -6,6 +6,7 @@ Todos los cambios relevantes de este paquete se documentan aquí. El formato sig
 
 ### Cambiado
 
+- Los recursos de catálogos pasan a `tikkedo://catalogs/<slug>` con nombres en inglés (por ejemplo `tikkedo://catalogs/igv-affectation`), igual que las rutas de la documentación.
 - Sin `TIKKEDO_API_KEY` el servidor local arranca y lista sus herramientas; al llamarlas responden que falta la llave, sin contactar a la API.
 - **Candado de producción:** con una llave `tk_live_`, emitir y anular están bloqueados por defecto. Se permiten con `TIKKEDO_MCP_ALLOW_LIVE_WRITES=true`; en modo HTTP, además con la cabecera `X-Tikkedo-Allow-Live-Writes: true` de cada cliente. `confirmar: true` se sigue exigiendo.
 

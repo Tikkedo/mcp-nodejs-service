@@ -181,7 +181,7 @@ Las respuestas traen lo esencial (número, estado, totales, respuesta de SUNAT) 
 
 Los catálogos SUNAT de la documentación se publican como recursos de solo lectura, para que el asistente elija los códigos correctos:
 
-`tikkedo://catalogos/afectacion-igv`, `documentos-de-identidad`, `documentos-relacionados-gre`, `modalidad-de-traslado`, `monedas`, `motivos-de-nota`, `motivos-de-traslado`, `tipo-de-operacion`, `tipos-de-comprobante` y `unidades-de-medida`.
+`tikkedo://catalogs/afectacion-igv`, `documentos-de-identidad`, `documentos-relacionados-gre`, `modalidad-de-traslado`, `monedas`, `motivos-de-nota`, `motivos-de-traslado`, `tipo-de-operacion`, `tipos-de-comprobante` y `unidades-de-medida`.
 
 ## Seguridad
 

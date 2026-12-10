@@ -350,7 +350,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       description:
         'Emite una factura (01), boleta (03), nota de crédito (07) o nota de débito (08) en SUNAT y devuelve su número y estado. ' +
         'Acepta descuento por línea, descuento sobre toda la venta y recargo al consumo: muéstralos al usuario, y si el descuento es con o sin IGV, antes de confirmar. ' +
-        `${CONFIRM_WHY} ${LIVE_WARNING} Usa los catálogos tikkedo://catalogos/* para los códigos. Guía: ${DOCS}/issue/invoice/`,
+        `${CONFIRM_WHY} ${LIVE_WARNING} Usa los catálogos tikkedo://catalogs/* para los códigos. Guía: ${DOCS}/issue/invoice/`,
       inputSchema: emitirComprobanteInput,
       annotations: write,
     },
