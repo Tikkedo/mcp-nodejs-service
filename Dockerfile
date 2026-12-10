@@ -1,12 +1,10 @@
 # Imagen del servidor MCP remoto (modo HTTP).
-# Mientras @tikkedo/node no esté publicado, el contexto de build es la carpeta que contiene
-# este repo y sdk-nodejs-library lado a lado:
+# Contexto de build: la carpeta que contiene este repo (la de infra lo construye desde sdk/):
 #   docker build -f mcp-nodejs-service/Dockerfile -t tikkedo-mcp .
+# @tikkedo/node se instala desde npm.
 FROM node:24-alpine AS build
 RUN npm install -g pnpm@10.12.1
 WORKDIR /src
-COPY sdk-nodejs-library/ sdk-nodejs-library/
-RUN cd sdk-nodejs-library && pnpm install --frozen-lockfile && pnpm build
 COPY mcp-nodejs-service/ mcp-nodejs-service/
 WORKDIR /src/mcp-nodejs-service
 RUN pnpm install --frozen-lockfile && pnpm build && pnpm prune --prod

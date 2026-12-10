@@ -12,8 +12,8 @@ importers:
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
       '@tikkedo/node':
-        specifier: file:../sdk-nodejs-library
-        version: file:../sdk-nodejs-library
+        specifier: ^0.1.0
+        version: 0.1.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -507,8 +507,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@tikkedo/node@file:../sdk-nodejs-library':
-    resolution: {directory: ../sdk-nodejs-library, type: directory}
+  '@tikkedo/node@0.1.0':
+    resolution: {integrity: sha512-h7QASuBykbbQqzWiDgSJgbTsiIp61/3PO3ZQ79eff386nWR9wt334Dg9tI0cYDgLWQs1uiRHesEr45pzHmRXcw==}
     engines: {node: '>=18'}
 
   '@types/chai@5.2.3':
@@ -1607,7 +1607,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.68.9':
     optional: true
 
-  '@tikkedo/node@file:../sdk-nodejs-library': {}
+  '@tikkedo/node@0.1.0': {}
 
   '@types/chai@5.2.3':
     dependencies:
