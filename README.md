@@ -4,8 +4,6 @@ Servidor [MCP](https://modelcontextprotocol.io) de [Tikkedo](https://docs.tikked
 
 Está construido sobre el SDK oficial [`@tikkedo/node`](https://github.com/Tikkedo/sdk-nodejs-library) y funciona por stdio (local, por defecto) o como servidor remoto por HTTP (Streamable HTTP).
 
-> Mientras `@tikkedo/node` no esté publicado en npm, este paquete lo referencia con `file:../sdk-nodejs-library`. Al publicarse, la dependencia pasa a una versión semver (`^0.1.0`).
-
 ## Requisitos
 
 - Node.js 18 o superior.
@@ -13,16 +11,17 @@ Está construido sobre el SDK oficial [`@tikkedo/node`](https://github.com/Tikke
 
 ## Instalación
 
-`@tikkedo/mcp` **todavía no está publicado en npm**: no lo instales con `npx` ni `npm`; si aparece ahí un paquete con ese nombre antes de que esta nota desaparezca, no es nuestro. Mientras tanto, compílalo desde el código:
+No hace falta instalarlo: los clientes MCP lo ejecutan con `npx`.
 
 ```bash
-git clone https://github.com/Tikkedo/sdk-nodejs-library.git
-git clone https://github.com/Tikkedo/mcp-nodejs-service.git
-(cd sdk-nodejs-library && npx -y pnpm@10.12.1 install --frozen-lockfile && npx -y pnpm@10.12.1 build)
-cd mcp-nodejs-service && npx -y pnpm@10.12.1 install --frozen-lockfile && npx -y pnpm@10.12.1 build
+npx -y @tikkedo/mcp
 ```
 
-En los ejemplos, reemplaza `/ruta/a` por la carpeta donde lo clonaste.
+Para tenerlo instalado de forma global (comando `tikkedo-mcp`):
+
+```bash
+npm i -g @tikkedo/mcp
+```
 
 ## Configuración
 
@@ -37,7 +36,7 @@ El servidor nunca escribe la llave en sus registros.
 ### Claude Code
 
 ```bash
-claude mcp add tikkedo --env TIKKEDO_API_KEY=tk_test_xxxxxxxx -- node /ruta/a/mcp-nodejs-service/dist/cli.js
+claude mcp add tikkedo --env TIKKEDO_API_KEY=tk_test_xxxxxxxx -- npx -y @tikkedo/mcp
 ```
 
 ### Claude Desktop
@@ -48,8 +47,8 @@ En `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/`,
 {
   "mcpServers": {
     "tikkedo": {
-      "command": "node",
-      "args": ["/ruta/a/mcp-nodejs-service/dist/cli.js"],
+      "command": "npx",
+      "args": ["-y", "@tikkedo/mcp"],
       "env": { "TIKKEDO_API_KEY": "tk_test_xxxxxxxx" }
     }
   }
@@ -64,8 +63,8 @@ En `~/.cursor/mcp.json` (global) o `.cursor/mcp.json` (proyecto):
 {
   "mcpServers": {
     "tikkedo": {
-      "command": "node",
-      "args": ["/ruta/a/mcp-nodejs-service/dist/cli.js"],
+      "command": "npx",
+      "args": ["-y", "@tikkedo/mcp"],
       "env": { "TIKKEDO_API_KEY": "tk_test_xxxxxxxx" }
     }
   }
@@ -101,8 +100,7 @@ tikkedo-mcp --http --host 0.0.0.0 --port 8094
 ### Modo local por HTTP
 
 ```bash
-pnpm build
-node dist/cli.js --http --port 8094
+npx -y @tikkedo/mcp --http --port 8094
 ```
 
 ### Claude Code
@@ -145,7 +143,7 @@ Claude Desktop agrega servidores remotos desde **Configuración → Conectores**
 
 ### Docker
 
-Mientras `@tikkedo/node` no esté publicado, el contexto de build es la carpeta que contiene este repositorio y `sdk-nodejs-library` lado a lado:
+El contexto de build es la carpeta que contiene este repositorio (`@tikkedo/node` se instala desde npm):
 
 ```bash
 docker build -f mcp-nodejs-service/Dockerfile -t tikkedo-mcp .

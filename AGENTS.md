@@ -26,18 +26,16 @@ test/                       vitest con fetch falso y transporte en memoria; sin 
 
 ## Dependencia del SDK
 
-`@tikkedo/node` se instala con `file:../sdk-nodejs-library`, que copia el paquete ya compilado. Después de cambiar el SDK:
+`@tikkedo/node` se instala desde npm (`^0.1.0`). Para probar cambios del SDK antes de publicarlos, enlázalo de forma temporal y no lo commitees:
 
 ```bash
 (cd ../sdk-nodejs-library && pnpm build)
-pnpm install --force
+pnpm add ../sdk-nodejs-library   # revertir package.json y pnpm-lock.yaml al terminar
 ```
-
-Al publicar el SDK en npm, reemplazar por una versión semver (`"@tikkedo/node": "^0.1.0"`).
 
 ## Cambios en la API
 
-1. Actualiza y compila el SDK (ver su AGENTS.md).
+1. Actualiza y publica el SDK (ver su AGENTS.md) y sube aquí la versión de `@tikkedo/node`.
 2. Ajusta `src/schemas.ts`; `pnpm typecheck` falla si un esquema acepta algo que el tipo del SDK no admite.
 3. Si cambian los catálogos de la documentación: `pnpm sync-catalogs`.
 
